@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-05T06:32:28+08:00",
+  "updated_at": "2026-12-06T06:20:35+08:00",
   "pages": {
     "/": 1,
     "/02-ai-workloads/ai-fundamentals/": 5,
@@ -91,6 +91,8 @@
     "/aikg/99-templates/knowledge-note/": 1,
     "/aikg/contribution-leaderboard/": 22,
     "/aikg/knowledge-map/": 29,
-    "/aikg/map/": 1
+    "/aikg/map/": 1,
+    "/aikg/request-lifecycle/": 1,
+    "/aikg/workload-mapping-compiler-runtime-interface/": 2
   }
 }
