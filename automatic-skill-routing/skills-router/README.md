@@ -160,7 +160,7 @@ python3 skills-router/scripts/validate_catalog.py
    python3 skills-router/scripts/build_catalog.py
    ```
 
-   首次会 `git clone --depth 1` 到 `sync_dir`，后续每次 `git pull --ff-only`。
+   首次会 `git clone --depth 1` 到 `sync_dir`，后续每次 `git pull --ff-only`。构建完成后 `catalog.json` 的每个 git source 会记录 `branch` 与实际 `revision`（`git rev-parse HEAD`），可用 `jq '.sources' catalog.json` 查看；`revision` 为 `null` 表示该次 `rev-parse` 失败（构建不会中断）。
 
 4. 校验：
 

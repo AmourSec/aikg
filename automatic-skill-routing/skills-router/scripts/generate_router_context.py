@@ -258,7 +258,11 @@ def main() -> int:
             lines.append(f"- {e['path']}: {e['reason']}")
         lines.append("")
 
-    OUTPUT.write_text("\n".join(lines), encoding="utf-8")
+    text = "\n".join(lines)
+    OUTPUT.write_text(
+        "\n".join(line.rstrip() for line in text.splitlines()),
+        encoding="utf-8",
+    )
     size_kb = OUTPUT.stat().st_size / 1024
     print(f"wrote {OUTPUT.relative_to(ROOT)} ({size_kb:.0f} KB, "
           f"{len(catalog['skills'])} skills)", file=sys.stderr)

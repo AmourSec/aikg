@@ -103,8 +103,13 @@ class RemoteCandidateTests(unittest.TestCase):
         # When / Then
         with self.assertRaises(FrozenInstanceError):
             setattr(candidate, "display_name", DisplayName("changed"))
-        with self.assertRaises(FrozenInstanceError):
+        # On some CPython versions (3.11/3.12), dataclasses raises TypeError instead
+        # of FrozenInstanceError when assigning a name that is not a declared field
+        # on a frozen slotted class (fixed in 3.13). Immutability still holds, so
+        # assert the write is rejected and no attribute is created.
+        with self.assertRaises((FrozenInstanceError, TypeError)):
             setattr(candidate, "content", "forbidden")
+        self.assertFalse(hasattr(candidate, "content"))
 
 
 class ConsentAndProviderResultTests(unittest.TestCase):

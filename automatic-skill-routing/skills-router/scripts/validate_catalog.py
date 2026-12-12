@@ -15,6 +15,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -30,7 +31,6 @@ SOURCES_YAML = ROUTER_DIR / "config" / "sources.yaml"
 
 
 def parse_frontmatter(text: str) -> dict | None:
-    import re
     m = re.match(r"^---\s*\n(.*?\n)---\s*\n", text, re.DOTALL)
     if not m:
         return None
@@ -92,6 +92,19 @@ def main() -> int:
         warnings.append(
             f"{len(catalog['errors'])} errors (excluded from selection, see catalog.json)"
         )
+
+    # Check 5: git sources record branch + revision so a rebuild is reproducible
+    for src in catalog.get("sources", []):
+        if src.get("type") != "git" or src.get("enabled", True) is False:
+            continue
+        if not src.get("branch"):
+            warnings.append(f"git source '{src['name']}' missing 'branch'")
+        revision = src.get("revision")
+        if not (isinstance(revision, str) and re.fullmatch(r"[0-9a-f]{40}", revision)):
+            warnings.append(
+                f"git source '{src['name']}' has no 40-char 'revision' "
+                "(resync the source to record HEAD)"
+            )
 
     for w in warnings:
         print(f"  note: {w}")

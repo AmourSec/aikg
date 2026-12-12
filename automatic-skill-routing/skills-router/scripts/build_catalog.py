@@ -106,6 +106,19 @@ def sync_git_source(source: dict[str, Any]) -> tuple[bool, str]:
     return True, datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def read_git_revision(sync_dir: Path) -> str | None:
+    """Return the HEAD revision of a synced git source, or None if unavailable."""
+    proc = subprocess.run(
+        ["git", "-C", str(sync_dir), "rev-parse", "HEAD"],
+        check=False,
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        return None
+    revision = proc.stdout.decode("utf-8", "replace").strip()
+    return revision or None
+
+
 def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, str | None]:
     """Parse YAML frontmatter from SKILL.md. Returns (meta, error)."""
     m = re.match(r"^---\s*\n(.*?\n)---\s*\n", text, re.DOTALL)
@@ -144,6 +157,8 @@ def scan_source(
             errors.append(CatalogError(source["name"], source["url"], msg))
             return skills, errors, source_meta
         source_meta["synced_at"] = msg
+        source_meta["branch"] = source.get("branch", "main")
+        source_meta["revision"] = read_git_revision(ROOT / source["sync_dir"])
         scan_root = ROOT / source["sync_dir"]
     else:
         scan_root = ROOT / source["root"]

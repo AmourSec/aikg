@@ -212,7 +212,7 @@ defaults:
   "generated_at": "2026-08-03T10:00:00Z",
   "sources": [
     {"name": "local", "type": "local", "root": "skills"},
-    {"name": "ascend-agent-skills", "type": "git", "url": "...", "synced_at": "..."}
+    {"name": "ascend-agent-skills", "type": "git", "url": "...", "branch": "master", "synced_at": "...", "revision": "<40 位 commit SHA>"}
   ],
   "skills": [
     {
@@ -229,6 +229,8 @@ defaults:
   "errors": []
 }
 ```
+
+`type: git` 的来源额外记录 `branch`（sources.yaml 配置的分支）和 `revision`（同步目录的 `git rev-parse HEAD`），便于判断本地 catalog 相对上游落后多少、并复现一次构建；`rev-parse` 失败时 `revision` 为 `null`，不中断构建。
 
 **扫描逻辑（伪代码）：**
 
