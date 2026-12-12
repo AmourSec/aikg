@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -161,8 +163,8 @@ class UpdatePageviewsTests(unittest.TestCase):
             self.assertFalse(changed)
             self.assertIn("2026-09-01T23:17:00+08:00", target.read_text())
 
-    def test_invalid_pageview_does_not_replace_snapshot(self) -> None:
-        # Given an existing snapshot and an invalid GoatCounter hit
+    def test_malformed_hit_is_skipped_and_valid_counts_are_kept(self) -> None:
+        # Given a page mixing one valid hit with one malformed hit
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "pageviews.json"
             target.write_text(
@@ -179,32 +181,134 @@ class UpdatePageviewsTests(unittest.TestCase):
                 return {
                     "hits": [
                         {
-                            "count": "five",
+                            "count": 3,
                             "path_id": 11,
                             "path": "/article/",
                             "event": False,
-                            "title": "Article",
-                            "max": 5,
-                            "stats": [],
-                        }
+                        },
+                        {
+                            "count": "five",
+                            "path_id": 12,
+                            "path": "/broken/",
+                            "event": False,
+                        },
                     ],
-                    "total": 5,
+                    "total": 8,
                     "more": False,
                 }
 
-            before = target.read_bytes()
+            stderr = io.StringIO()
 
-            # When a snapshot sync receives the invalid response
-            # Then the sync fails without replacing the existing snapshot
-            with self.assertRaises(update_pageviews.GoatCounterDataError):
-                update_pageviews.sync_snapshot(
+            # When the snapshot syncs the malformed response
+            with redirect_stderr(stderr):
+                changed = update_pageviews.sync_snapshot(
                     target,
                     "secret",
                     "amoursec",
                     request_json=fake_request,
                 )
 
-            self.assertEqual(target.read_bytes(), before)
+            # Then the malformed hit is warned about and skipped
+            self.assertTrue(changed)
+            payload = json.loads(target.read_text(encoding="utf-8"))
+            self.assertEqual(payload["pages"], {"/article/": 3})
+            self.assertIn("warning: malformed hit path_id=12", stderr.getvalue())
+            self.assertIn("warning: skipped 1 malformed hit(s)", stderr.getvalue())
+
+    def test_duplicate_path_id_is_skipped_without_double_counting(self) -> None:
+        # Given a later page repeating a path_id the server failed to exclude
+        calls: list[dict[str, update_pageviews.QueryValue]] = []
+
+        def fake_request(
+            url: str,
+            params: dict[str, update_pageviews.QueryValue],
+            api_key: str,
+        ) -> update_pageviews.JsonValue:
+            del url, api_key
+            calls.append(params)
+            if len(calls) == 1:
+                return {
+                    "hits": [
+                        {
+                            "count": 2,
+                            "path_id": 11,
+                            "path": "/article",
+                            "event": False,
+                        }
+                    ],
+                    "total": 6,
+                    "more": True,
+                }
+            return {
+                "hits": [
+                    {
+                        "count": 2,
+                        "path_id": 11,
+                        "path": "/article",
+                        "event": False,
+                    },
+                    {
+                        "count": 4,
+                        "path_id": 13,
+                        "path": "/other/",
+                        "event": False,
+                    },
+                ],
+                "total": 4,
+                "more": False,
+            }
+
+        stderr = io.StringIO()
+
+        # When every page is fetched
+        with redirect_stderr(stderr):
+            pages = update_pageviews.fetch_pageviews(
+                "secret",
+                "amoursec",
+                request_json=fake_request,
+            )
+
+        # Then the duplicate is skipped instead of aborting or double counting
+        self.assertEqual(pages, {"/article/": 2, "/other/": 4})
+        self.assertIn("warning: duplicate path_id 11, skipping", stderr.getvalue())
+        self.assertEqual(calls[1]["exclude_paths"], (11,))
+
+    def test_pagination_fails_when_page_cap_is_exceeded(self) -> None:
+        # Given GoatCounter always claims another page of fresh path IDs
+        issued: list[int] = []
+
+        def fake_request(
+            url: str,
+            params: dict[str, update_pageviews.QueryValue],
+            api_key: str,
+        ) -> update_pageviews.JsonValue:
+            del url, params, api_key
+            path_id = len(issued) + 1
+            issued.append(path_id)
+            return {
+                "hits": [
+                    {
+                        "count": 1,
+                        "path_id": path_id,
+                        "path": f"/page-{path_id}/",
+                        "event": False,
+                    }
+                ],
+                "total": 1,
+                "more": True,
+            }
+
+        # When pagination exceeds the safety cap
+        # Then the run fails instead of looping forever
+        with self.assertRaises(update_pageviews.GoatCounterDataError) as caught:
+            update_pageviews.fetch_pageviews(
+                "secret",
+                "amoursec",
+                request_json=fake_request,
+            )
+
+        self.assertEqual(len(issued), update_pageviews.MAX_PAGES)
+        self.assertIn("exceeded 500 pages", str(caught.exception))
 
     def test_pagination_rejects_more_without_new_path_ids(self) -> None:
         # Given a GoatCounter response claiming another page without any hits

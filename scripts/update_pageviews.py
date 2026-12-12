@@ -15,22 +15,26 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
+import sys
 import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http.client import HTTPException, IncompleteRead
 from pathlib import Path
 from typing import Final, TypeAlias
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 API_ROOT: Final = "https://{site_code}.goatcounter.com/api/v0"
 PAGE_SIZE: Final = 100
+MAX_PAGES: Final = 500
 ALL_TIME_START: Final = "1970-01-01T00:00:00Z"
 RETRY_DELAYS: Final = (2.0, 5.0)
 SNAPSHOT_PATH: Final = Path("docs/assets/data/pageviews.json")
@@ -77,14 +81,19 @@ def request_json(
         f"{url}{suffix}",
         headers={
             "Accept": "application/json",
+            "Accept-Encoding": "gzip",
             "Authorization": f"Bearer {api_key}",
         },
     )
     attempt = 0
     while True:
         try:
-            with urlopen(request, timeout=20) as response:
-                return json.load(response)
+            with urlopen(request, timeout=120) as response:
+                body = response.read()
+                headers = getattr(response, "headers", None)
+                encoding = headers.get("Content-Encoding") if headers is not None else None
+                if encoding == "gzip":
+                    body = gzip.decompress(body)
         except HTTPError as error:
             body = error.read().decode("utf-8", errors="replace").strip()
             detail = body or str(error.reason)
@@ -100,6 +109,23 @@ def request_json(
                 attempt += 1
                 continue
             raise GoatCounterHttpError(error.code, detail[:500]) from error
+        except (
+            URLError,
+            TimeoutError,
+            ConnectionResetError,
+            IncompleteRead,
+            HTTPException,
+            gzip.BadGzipFile,
+            EOFError,
+        ) as error:
+            if attempt >= len(RETRY_DELAYS):
+                raise GoatCounterDataError(
+                    f"GoatCounter request failed after retries: {error}",
+                ) from error
+            time.sleep(RETRY_DELAYS[attempt])
+            attempt += 1
+            continue
+        return json.loads(body)
 
 
 def _utc_hour(value: datetime) -> str:
@@ -119,9 +145,15 @@ def fetch_pageviews(
 
     pages: dict[str, int] = {}
     excluded_path_ids: list[int] = []
+    malformed_hits = 0
+    fetched_pages = 0
     endpoint = f"{API_ROOT.format(site_code=site_code)}/stats/hits"
     end_at = _utc_hour(now or datetime.now(UTC))
     while True:
+        if fetched_pages >= MAX_PAGES:
+            raise GoatCounterDataError(
+                f"GoatCounter pagination exceeded {MAX_PAGES} pages",
+            )
         params: dict[str, QueryValue] = {
             "start": ALL_TIME_START,
             "end": end_at,
@@ -136,11 +168,17 @@ def fetch_pageviews(
         more = response.get("more")
         if not isinstance(hits, list) or type(more) is not bool:
             raise GoatCounterDataError("GoatCounter hits response is invalid")
+        fetched_pages += 1
 
         new_path_ids = 0
         for hit in hits:
             if not isinstance(hit, dict):
-                raise GoatCounterDataError("GoatCounter hit must be an object")
+                print(
+                    "warning: malformed hit (not an object), skipping",
+                    file=sys.stderr,
+                )
+                malformed_hits += 1
+                continue
             path_id = hit.get("path_id")
             path_name = hit.get("path")
             count = hit.get("count")
@@ -152,9 +190,21 @@ def fetch_pageviews(
                 or type(count) is not int
                 or count < 0
                 or type(event) is not bool
-                or path_id in excluded_path_ids
             ):
-                raise GoatCounterDataError("GoatCounter hit is invalid")
+                print(
+                    f"warning: malformed hit path_id={path_id!r}, "
+                    f"path={path_name!r}, count={count!r}, event={event!r}, "
+                    "skipping",
+                    file=sys.stderr,
+                )
+                malformed_hits += 1
+                continue
+            if path_id in excluded_path_ids:
+                print(
+                    f"warning: duplicate path_id {path_id}, skipping",
+                    file=sys.stderr,
+                )
+                continue
             excluded_path_ids.append(path_id)
             new_path_ids += 1
             if event:
@@ -163,6 +213,11 @@ def fetch_pageviews(
             pages[path] = pages.get(path, 0) + count
 
         if not more:
+            if malformed_hits:
+                print(
+                    f"warning: skipped {malformed_hits} malformed hit(s)",
+                    file=sys.stderr,
+                )
             return dict(sorted(pages.items()))
         if new_path_ids == 0:
             raise GoatCounterDataError(
