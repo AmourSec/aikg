@@ -21,7 +21,7 @@ import os
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.client import HTTPException, IncompleteRead
@@ -34,8 +34,8 @@ from zoneinfo import ZoneInfo
 
 API_ROOT: Final = "https://{site_code}.goatcounter.com/api/v0"
 PAGE_SIZE: Final = 100
-MAX_PAGES: Final = 500
-ALL_TIME_START: Final = "1970-01-01T00:00:00Z"
+WINDOW_START: Final = "2019-01-01T00:00:00Z"
+MAX_PAGES_PER_WINDOW: Final = 3
 RETRY_DELAYS: Final = (2.0, 5.0)
 SNAPSHOT_PATH: Final = Path("docs/assets/data/pageviews.json")
 JsonScalar: TypeAlias = str | int | float | bool | None
@@ -133,96 +133,130 @@ def _utc_hour(value: datetime) -> str:
     return rounded.isoformat().replace("+00:00", "Z")
 
 
+def month_windows(floor: str, end: datetime) -> Iterator[tuple[str, str]]:
+    cursor = (
+        datetime.fromisoformat(floor)
+        .astimezone(UTC)
+        .replace(minute=0, second=0, microsecond=0)
+    )
+    end_at = end.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    while cursor < end_at:
+        if cursor.month == 12:
+            next_month = cursor.replace(year=cursor.year + 1, month=1, day=1)
+        else:
+            next_month = cursor.replace(month=cursor.month + 1, day=1)
+        yield _utc_hour(cursor), _utc_hour(min(next_month, end_at))
+        cursor = next_month
+
+
 def fetch_pageviews(
     api_key: str,
     site_code: str,
     request_json: JsonRequester = request_json,
     page_size: int = PAGE_SIZE,
     now: datetime | None = None,
+    window_start: str = WINDOW_START,
 ) -> dict[str, int]:
     if page_size <= 0 or page_size > 100:
         raise GoatCounterDataError("GoatCounter page size must be between 1 and 100")
 
     pages: dict[str, int] = {}
-    excluded_path_ids: list[int] = []
     malformed_hits = 0
-    fetched_pages = 0
+    truncated_windows = 0
     endpoint = f"{API_ROOT.format(site_code=site_code)}/stats/hits"
-    end_at = _utc_hour(now or datetime.now(UTC))
-    while True:
-        if fetched_pages >= MAX_PAGES:
-            raise GoatCounterDataError(
-                f"GoatCounter pagination exceeded {MAX_PAGES} pages",
-            )
-        params: dict[str, QueryValue] = {
-            "start": ALL_TIME_START,
-            "end": end_at,
-            "limit": page_size,
-        }
-        if excluded_path_ids:
-            params["exclude_paths"] = tuple(excluded_path_ids)
-        response = request_json(endpoint, params, api_key)
-        if not isinstance(response, dict):
-            raise GoatCounterDataError("GoatCounter hits response must be an object")
-        hits = response.get("hits")
-        more = response.get("more")
-        if not isinstance(hits, list) or type(more) is not bool:
-            raise GoatCounterDataError("GoatCounter hits response is invalid")
-        fetched_pages += 1
+    end_at = now or datetime.now(UTC)
+    for start, end in month_windows(window_start, end_at):
+        excluded_path_ids: list[int] = []
+        fetched_pages = 0
+        while True:
+            params: dict[str, QueryValue] = {
+                "start": start,
+                "end": end,
+                "limit": page_size,
+            }
+            if excluded_path_ids:
+                params["exclude_paths"] = tuple(excluded_path_ids)
+            response = request_json(endpoint, params, api_key)
+            if not isinstance(response, dict):
+                raise GoatCounterDataError("GoatCounter hits response must be an object")
+            hits = response.get("hits")
+            more = response.get("more")
+            if not isinstance(hits, list) or type(more) is not bool:
+                raise GoatCounterDataError("GoatCounter hits response is invalid")
+            fetched_pages += 1
 
-        new_path_ids = 0
-        for hit in hits:
-            if not isinstance(hit, dict):
-                print(
-                    "warning: malformed hit (not an object), skipping",
-                    file=sys.stderr,
-                )
-                malformed_hits += 1
-                continue
-            path_id = hit.get("path_id")
-            path_name = hit.get("path")
-            count = hit.get("count")
-            event = hit.get("event")
-            if (
-                type(path_id) is not int
-                or path_id < 0
-                or not isinstance(path_name, str)
-                or type(count) is not int
-                or count < 0
-                or type(event) is not bool
-            ):
-                print(
-                    f"warning: malformed hit path_id={path_id!r}, "
-                    f"path={path_name!r}, count={count!r}, event={event!r}, "
-                    "skipping",
-                    file=sys.stderr,
-                )
-                malformed_hits += 1
-                continue
-            if path_id in excluded_path_ids:
-                print(
-                    f"warning: duplicate path_id {path_id}, skipping",
-                    file=sys.stderr,
-                )
-                continue
-            excluded_path_ids.append(path_id)
-            new_path_ids += 1
-            if event:
-                continue
-            path = normalize_path(path_name)
-            pages[path] = pages.get(path, 0) + count
+            new_path_ids = 0
+            for hit in hits:
+                if not isinstance(hit, dict):
+                    print(
+                        "warning: malformed hit (not an object), skipping",
+                        file=sys.stderr,
+                    )
+                    malformed_hits += 1
+                    continue
+                path_id = hit.get("path_id")
+                path_name = hit.get("path")
+                count = hit.get("count")
+                event = hit.get("event")
+                if (
+                    type(path_id) is not int
+                    or path_id < 0
+                    or not isinstance(path_name, str)
+                    or type(count) is not int
+                    or count < 0
+                    or type(event) is not bool
+                ):
+                    print(
+                        f"warning: malformed hit path_id={path_id!r}, "
+                        f"path={path_name!r}, count={count!r}, event={event!r}, "
+                        "skipping",
+                        file=sys.stderr,
+                    )
+                    malformed_hits += 1
+                    continue
+                if path_id in excluded_path_ids:
+                    print(
+                        f"warning: duplicate path_id {path_id}, skipping",
+                        file=sys.stderr,
+                    )
+                    continue
+                excluded_path_ids.append(path_id)
+                new_path_ids += 1
+                if event:
+                    continue
+                path = normalize_path(path_name)
+                pages[path] = pages.get(path, 0) + count
 
-        if not more:
-            if malformed_hits:
+            if not more:
+                break
+            if new_path_ids == 0:
                 print(
-                    f"warning: skipped {malformed_hits} malformed hit(s)",
+                    f"warning: window {start}: server stopped honouring "
+                    "exclude_paths, moving on",
                     file=sys.stderr,
                 )
-            return dict(sorted(pages.items()))
-        if new_path_ids == 0:
-            raise GoatCounterDataError(
-                "GoatCounter pagination returned no new path IDs",
-            )
+                truncated_windows += 1
+                break
+            if fetched_pages >= MAX_PAGES_PER_WINDOW:
+                print(
+                    f"warning: window {start}: page cap reached "
+                    f"({len(excluded_path_ids)} paths), remaining tail ignored",
+                    file=sys.stderr,
+                )
+                truncated_windows += 1
+                break
+
+    if truncated_windows:
+        print(
+            f"warning: {truncated_windows} window(s) truncated",
+            file=sys.stderr,
+        )
+    if malformed_hits:
+        print(
+            f"warning: skipped {malformed_hits} malformed hit(s)",
+            file=sys.stderr,
+        )
+    return dict(sorted(pages.items()))
 
 
 def write_snapshot(
@@ -264,11 +298,15 @@ def sync_snapshot(
     api_key: str,
     site_code: str,
     request_json: JsonRequester = request_json,
+    now: datetime | None = None,
+    window_start: str = WINDOW_START,
 ) -> bool:
     pages = fetch_pageviews(
         api_key,
         site_code,
         request_json=request_json,
+        now=now,
+        window_start=window_start,
     )
     return write_snapshot(target, pages)
 

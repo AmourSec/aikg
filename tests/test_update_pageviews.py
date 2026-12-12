@@ -115,6 +115,7 @@ class UpdatePageviewsTests(unittest.TestCase):
             request_json=fake_request,
             page_size=100,
             now=datetime(2026, 9, 1, 7, 42, tzinfo=UTC),
+            window_start="2026-09-01T00:00:00Z",
         )
 
         # Then aliases are merged, events are ignored, and returned IDs paginate
@@ -125,7 +126,7 @@ class UpdatePageviewsTests(unittest.TestCase):
                 (
                     "https://amoursec.goatcounter.com/api/v0/stats/hits",
                     {
-                        "start": "1970-01-01T00:00:00Z",
+                        "start": "2026-09-01T00:00:00Z",
                         "end": "2026-09-01T07:00:00Z",
                         "limit": 100,
                     },
@@ -133,7 +134,7 @@ class UpdatePageviewsTests(unittest.TestCase):
                 (
                     "https://amoursec.goatcounter.com/api/v0/stats/hits",
                     {
-                        "start": "1970-01-01T00:00:00Z",
+                        "start": "2026-09-01T00:00:00Z",
                         "end": "2026-09-01T07:00:00Z",
                         "limit": 100,
                         "exclude_paths": (11, 12),
@@ -206,6 +207,8 @@ class UpdatePageviewsTests(unittest.TestCase):
                     "secret",
                     "amoursec",
                     request_json=fake_request,
+                    now=datetime(2026, 9, 1, 7, 42, tzinfo=UTC),
+                    window_start="2026-09-01T00:00:00Z",
                 )
 
             # Then the malformed hit is warned about and skipped
@@ -266,6 +269,8 @@ class UpdatePageviewsTests(unittest.TestCase):
                 "secret",
                 "amoursec",
                 request_json=fake_request,
+                now=datetime(2026, 9, 1, 7, 42, tzinfo=UTC),
+                window_start="2026-09-01T00:00:00Z",
             )
 
         # Then the duplicate is skipped instead of aborting or double counting
@@ -273,7 +278,7 @@ class UpdatePageviewsTests(unittest.TestCase):
         self.assertIn("warning: duplicate path_id 11, skipping", stderr.getvalue())
         self.assertEqual(calls[1]["exclude_paths"], (11,))
 
-    def test_pagination_fails_when_page_cap_is_exceeded(self) -> None:
+    def test_page_cap_stops_one_window_without_failing(self) -> None:
         # Given GoatCounter always claims another page of fresh path IDs
         issued: list[int] = []
 
@@ -298,19 +303,31 @@ class UpdatePageviewsTests(unittest.TestCase):
                 "more": True,
             }
 
-        # When pagination exceeds the safety cap
-        # Then the run fails instead of looping forever
-        with self.assertRaises(update_pageviews.GoatCounterDataError) as caught:
-            update_pageviews.fetch_pageviews(
+        stderr = io.StringIO()
+
+        # When the page cap is reached inside one window
+        with redirect_stderr(stderr):
+            pages = update_pageviews.fetch_pageviews(
                 "secret",
                 "amoursec",
                 request_json=fake_request,
+                now=datetime(2026, 9, 1, 7, 42, tzinfo=UTC),
+                window_start="2026-09-01T00:00:00Z",
             )
 
-        self.assertEqual(len(issued), update_pageviews.MAX_PAGES)
-        self.assertIn("exceeded 500 pages", str(caught.exception))
+        # Then only the capped page count is fetched, counts are kept, no failure
+        self.assertEqual(len(issued), update_pageviews.MAX_PAGES_PER_WINDOW)
+        self.assertEqual(
+            pages,
+            {
+                f"/page-{path_id}/": 1
+                for path_id in range(1, update_pageviews.MAX_PAGES_PER_WINDOW + 1)
+            },
+        )
+        self.assertIn("page cap reached", stderr.getvalue())
+        self.assertIn("warning: 1 window(s) truncated", stderr.getvalue())
 
-    def test_pagination_rejects_more_without_new_path_ids(self) -> None:
+    def test_more_without_new_ids_moves_on(self) -> None:
         # Given a GoatCounter response claiming another page without any hits
         def fake_request(
             url: str,
@@ -320,14 +337,100 @@ class UpdatePageviewsTests(unittest.TestCase):
             del url, params, api_key
             return {"hits": [], "total": 0, "more": True}
 
+        stderr = io.StringIO()
+
         # When the inconsistent response is fetched
-        # Then fetching stops instead of looping forever
-        with self.assertRaises(update_pageviews.GoatCounterDataError):
-            update_pageviews.fetch_pageviews(
+        with redirect_stderr(stderr):
+            pages = update_pageviews.fetch_pageviews(
                 "secret",
                 "amoursec",
                 request_json=fake_request,
+                now=datetime(2026, 9, 1, 7, 42, tzinfo=UTC),
+                window_start="2026-09-01T00:00:00Z",
             )
+
+        # Then the window is abandoned with a warning instead of looping or aborting
+        self.assertEqual(pages, {})
+        self.assertIn(
+            "server stopped honouring exclude_paths",
+            stderr.getvalue(),
+        )
+
+    def test_month_windows_splits_calendar_months(self) -> None:
+        # Given a range spanning three partial or whole calendar months
+        windows = list(
+            update_pageviews.month_windows(
+                "2026-01-01T00:00:00Z",
+                datetime(2026, 3, 15, 7, tzinfo=UTC),
+            )
+        )
+
+        # Then each window is one calendar month and the tail is clipped to now
+        self.assertEqual(
+            windows,
+            [
+                ("2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"),
+                ("2026-02-01T00:00:00Z", "2026-03-01T00:00:00Z"),
+                ("2026-03-01T00:00:00Z", "2026-03-15T07:00:00Z"),
+            ],
+        )
+
+        # And an empty range yields nothing
+        self.assertEqual(
+            list(
+                update_pageviews.month_windows(
+                    "2026-03-15T07:00:00Z",
+                    datetime(2026, 3, 15, 7, tzinfo=UTC),
+                )
+            ),
+            [],
+        )
+
+    def test_counts_accumulate_across_windows(self) -> None:
+        # Given one path reported separately in two calendar-month windows
+        calls: list[dict[str, update_pageviews.QueryValue]] = []
+
+        def fake_request(
+            url: str,
+            params: dict[str, update_pageviews.QueryValue],
+            api_key: str,
+        ) -> update_pageviews.JsonValue:
+            del url, api_key
+            calls.append(params)
+            count = 2 if params["start"] == "2026-01-01T00:00:00Z" else 3
+            return {
+                "hits": [
+                    {
+                        "count": count,
+                        "path_id": 11,
+                        "path": "/article/",
+                        "event": False,
+                    }
+                ],
+                "total": count,
+                "more": False,
+            }
+
+        # When both windows are fetched
+        pages = update_pageviews.fetch_pageviews(
+            "secret",
+            "amoursec",
+            request_json=fake_request,
+            now=datetime(2026, 3, 1, 0, 0, tzinfo=UTC),
+            window_start="2026-01-01T00:00:00Z",
+        )
+
+        # Then the per-window counts add up and exclusions never leak between windows
+        self.assertEqual(pages, {"/article/": 5})
+        self.assertEqual(
+            [call["start"] for call in calls],
+            ["2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"],
+        )
+        self.assertEqual(
+            [call["end"] for call in calls],
+            ["2026-02-01T00:00:00Z", "2026-03-01T00:00:00Z"],
+        )
+        self.assertTrue(all("exclude_paths" not in call for call in calls))
 
     def test_write_snapshot_uses_stable_schema_and_sorted_paths(self) -> None:
         # Given counts arriving in a non-deterministic order
