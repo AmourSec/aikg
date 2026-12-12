@@ -3,7 +3,7 @@ title: AI 知识地图
 status: reviewed
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-07-07
+updated: 2026-12-11
 ---
 
 # AI 知识地图
@@ -242,6 +242,7 @@ updated: 2026-07-07
 - 知识组织：[知识组织、模板与 AI 可读索引](11-knowledge-index/index.md)
 - AI 可执行工作流：[AI Skills 编写指南](11-knowledge-index/skills-authoring-guide.md)
 - 模板：[知识点模板](99-templates/knowledge-note.md)、[技术决策模板](99-templates/adr.md)、[基准实验报告模板](99-templates/benchmark-report.md)
+- 贡献统计：[贡献排行榜](contribution-leaderboard.md)
 
 ## 按目标导航
 

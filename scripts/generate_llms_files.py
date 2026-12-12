@@ -21,6 +21,7 @@ PRIORITY_SKILLS = [
 PRIORITY_DOCS = [
     "index.md",
     "knowledge-map.md",
+    "contribution-leaderboard.md",
     "01-getting-started/index.md",
     "02-ai-workloads/index.md",
     "02-ai-workloads/ai-fundamentals.md",
@@ -146,11 +147,15 @@ PRIORITY_DOCS = [
     "99-templates/knowledge-note.md",
     "99-templates/adr.md",
     "99-templates/benchmark-report.md",
+    "superpowers/specs/2026-08-03-automatic-skill-routing-design.md",
+    "superpowers/plans/2026-08-03-automatic-skill-routing.md",
+    "superpowers/specs/2026-09-01-umami-pageviews-design.md",
 ]
 
 DESCRIPTIONS = {
     "index.md": "知识库首页，说明目标、写作原则和推荐阅读路径。",
     "knowledge-map.md": "面向人和 AI 的总览知识地图，适合先建立全局结构。",
+    "contribution-leaderboard.md": "贡献者排行榜主页，按累计浏览量、贡献文章数统计 Top 10，并说明统计口径与维护规则。",
     "01-getting-started/index.md": "新读者入口，说明如何使用知识库。",
     "02-ai-workloads/index.md": "AI 计算工作负载基础目录。",
     "02-ai-workloads/ai-fundamentals.md": "AI 基础概念面向刚入门读者解释 AI、机器学习、深度学习、模型、参数、数据、样本、特征、标签、token、tokenizer、embedding、tensor、logits、概率、loss、梯度、训练、推理、评估、prompt、上下文、batch、并发、吞吐、模型知识边界、模型能力与系统能力的区别，以及这些概念如何连接到 Transformer、训练系统、推理系统、Benchmark 和 AI Infra 成本。",
@@ -276,6 +281,9 @@ DESCRIPTIONS = {
     "99-templates/knowledge-note.md": "知识点模板说明如何撰写 AI Infra 普通知识点文章，覆盖适用场景、最小模板、完整推荐模板、front matter、domain/doc_type/status/workload/system_layer/metrics/sources 字段、系统对象、成本模型、指标体系、适用范围、相关技术、Benchmark 方法、证据来源、AI-readable knowledge card、写作规则、常见误区和模板质量门禁。",
     "99-templates/adr.md": "技术决策模板说明如何撰写 AI Infra ADR，覆盖使用场景、文件命名、状态流转、最小模板、完整推荐模板、decision question、context、workload contract、system scope、decision drivers、options、evidence matrix、benchmark evidence、evidence level、decision、consequences、cost model、reliability impact、implementation plan、rollout、rollback、confirmation、revisit condition、AI-readable ADR card、字段说明、写作规则、常见误区、质量门禁以及与知识点、Benchmark、Failure Case、Runbook 和 Paper Note 的关系。",
     "99-templates/benchmark-report.md": "基准实验报告模板说明如何撰写 AI Infra benchmark report，覆盖 benchmark 类型、证据等级、最小模板、完整推荐模板、benchmark question、hypothesis、validity scope、workload contract、hardware/software/runtime environment、baseline、variants、primary/guardrail/debugging metrics、experiment design、warmup、repetitions、sweep、stop conditions、commands、run manifest、raw data、summary data、results、statistical treatment、profiler and bottleneck analysis、correctness and quality guardrails、cost and energy、conclusion、artifact index、AI-readable benchmark card、字段说明、写作规则、常见误区和质量门禁。",
+    "superpowers/specs/2026-08-03-automatic-skill-routing-design.md": "自动 Skill 发现、选择与按需加载的系统设计，记录 skills-router 的候选检索、披露与按需加载契约。",
+    "superpowers/plans/2026-08-03-automatic-skill-routing.md": "Skill 路由系统的原始实施计划，已被 skills-router 实现取代，仅作历史记录保留。",
+    "superpowers/specs/2026-09-01-umami-pageviews-design.md": "基于 GoatCounter 的文章浏览量统计与排行榜设计，含快照结构与容错策略。",
 }
 
 SKILL_DESCRIPTIONS = {

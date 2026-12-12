@@ -204,6 +204,10 @@ nav:
   - 知识组织、模板与 AI 可读索引:
       - 概览: 11-knowledge-index/index.md
       - AI Skills 编写指南: 11-knowledge-index/skills-authoring-guide.md
+      - 设计与决策记录:
+          - 自动 Skill 路由设计: superpowers/specs/2026-08-03-automatic-skill-routing-design.md
+          - 自动 Skill 路由实施计划（已取代）: superpowers/plans/2026-08-03-automatic-skill-routing.md
+          - 文章浏览量统计设计: superpowers/specs/2026-09-01-umami-pageviews-design.md
   - 模板:
       - 知识点模板：从概念解释到 AI 可读卡片: 99-templates/knowledge-note.md
       - 技术决策模板：从问题、证据到可追溯决策: 99-templates/adr.md
