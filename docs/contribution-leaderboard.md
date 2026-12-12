@@ -15,9 +15,9 @@ updated: 2026-12-12
 
 榜单更新：**2026-12-12**（UTC+8）。每天 23:17 自动更新，任务执行可能略有延迟。
 
-统计范围：**110 篇文章** · **1 位贡献者** · **423 次累计浏览**。
+统计范围：**110 篇文章** · **1 位贡献者** · **460 次累计浏览**。
 
-浏览量快照最近变更：2026-12-09 09:19:45（UTC+8）；浏览量未变化时保留该时间。
+浏览量快照最近变更：2026-12-12 12:15:05（UTC+8）；浏览量未变化时保留该时间。
 
 ## 贡献者浏览量排行榜 Top 10
 
@@ -25,7 +25,7 @@ updated: 2026-12-12
 
 | 排名 | 贡献者 | 文章数 | 累计浏览量 |
 | ---: | --- | ---: | ---: |
-| 1 | alan | 110 | 423 |
+| 1 | alan | 110 | 460 |
 
 目前共有 1 位贡献者，按实际人数展示。
 
@@ -45,15 +45,15 @@ updated: 2026-12-12
 
 | 排名 | 文章 | 作者 | 累计浏览量 |
 | ---: | --- | --- | ---: |
-| 1 | [AI 基础概念](02-ai-workloads/ai-fundamentals.md) | alan | 35 |
-| 2 | [NPU 架构基础](12-hardware-basics/npu-basics.md) | alan | 31 |
-| 3 | [GPU 架构基础](12-hardware-basics/gpu-architecture-basics.md) | alan | 28 |
-| 4 | [Ascend 910 系列平台要点](12-hardware-basics/ascend-910-series.md) | alan | 22 |
-| 5 | [Transformer 流程与原理](02-ai-workloads/transformer.md) | alan | 20 |
-| 6 | [Ascend 950 系列平台要点](12-hardware-basics/ascend-950-series.md) | alan | 14 |
-| 7 | [训练过程与原理](02-ai-workloads/training-primer.md) | alan | 13 |
-| 8 | [多模态原理](02-ai-workloads/multimodal-primer.md) | alan | 11 |
-| 9 | [EP Size 与大 EP / 小 EP](03-inference-systems/ep-size-large-small-ep.md) | alan | 11 |
+| 1 | [AI 基础概念](02-ai-workloads/ai-fundamentals.md) | alan | 37 |
+| 2 | [NPU 架构基础](12-hardware-basics/npu-basics.md) | alan | 32 |
+| 3 | [GPU 架构基础](12-hardware-basics/gpu-architecture-basics.md) | alan | 29 |
+| 4 | [Ascend 910 系列平台要点](12-hardware-basics/ascend-910-series.md) | alan | 23 |
+| 5 | [Transformer 流程与原理](02-ai-workloads/transformer.md) | alan | 22 |
+| 6 | [训练过程与原理](02-ai-workloads/training-primer.md) | alan | 16 |
+| 7 | [EP Size 与大 EP / 小 EP](03-inference-systems/ep-size-large-small-ep.md) | alan | 15 |
+| 8 | [Ascend 950 系列平台要点](12-hardware-basics/ascend-950-series.md) | alan | 14 |
+| 9 | [多模态原理](02-ai-workloads/multimodal-primer.md) | alan | 12 |
 | 10 | [TileLang：面向 AI Kernel 的 Tile 编程模型](05-kernels-compilers/tilelang.md) | alan | 11 |
 
 ## 统计口径
