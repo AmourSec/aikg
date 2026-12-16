@@ -4,7 +4,7 @@ description: 每日更新的贡献者浏览量、贡献文章数和文章浏览�
 status: reviewed
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # 贡献排行榜
@@ -13,11 +13,11 @@ updated: 2026-12-15
 
 查看贡献者浏览量、贡献文章数和热门文章三张每日榜单。
 
-榜单更新：**2026-12-15**（UTC+8）。每天 23:17 自动更新，任务执行可能略有延迟。
+榜单更新：**2026-12-16**（UTC+8）。每天 23:17 自动更新，任务执行可能略有延迟。
 
-统计范围：**110 篇文章** · **1 位贡献者** · **469 次累计浏览**。
+统计范围：**110 篇文章** · **1 位贡献者** · **483 次累计浏览**。
 
-浏览量快照最近变更：2026-12-15 20:02:10（UTC+8）；浏览量未变化时保留该时间。
+浏览量快照最近变更：2026-12-16 15:23:53（UTC+8）；浏览量未变化时保留该时间。
 
 ## 贡献者浏览量排行榜 Top 10
 
@@ -25,7 +25,7 @@ updated: 2026-12-15
 
 | 排名 | 贡献者 | 文章数 | 累计浏览量 |
 | ---: | --- | ---: | ---: |
-| 1 | alan | 110 | 469 |
+| 1 | alan | 110 | 483 |
 
 目前共有 1 位贡献者，按实际人数展示。
 
@@ -46,8 +46,8 @@ updated: 2026-12-15
 | 排名 | 文章 | 作者 | 累计浏览量 |
 | ---: | --- | --- | ---: |
 | 1 | [AI 基础概念](02-ai-workloads/ai-fundamentals.md) | alan | 37 |
-| 2 | [NPU 架构基础](12-hardware-basics/npu-basics.md) | alan | 32 |
-| 3 | [GPU 架构基础](12-hardware-basics/gpu-architecture-basics.md) | alan | 30 |
+| 2 | [GPU 架构基础](12-hardware-basics/gpu-architecture-basics.md) | alan | 33 |
+| 3 | [NPU 架构基础](12-hardware-basics/npu-basics.md) | alan | 32 |
 | 4 | [Ascend 910 系列平台要点](12-hardware-basics/ascend-910-series.md) | alan | 23 |
 | 5 | [Transformer 流程与原理](02-ai-workloads/transformer.md) | alan | 22 |
 | 6 | [训练过程与原理](02-ai-workloads/training-primer.md) | alan | 18 |
