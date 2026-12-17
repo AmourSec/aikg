@@ -4,7 +4,7 @@ domain: inference-systems
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-06-25
+updated: 2026-12-17
 ---
 
 # 推理系统与优化
@@ -45,6 +45,10 @@ updated: 2026-06-25
 | 20 | [SGLang](sglang.md) | 作为结构化生成和高性能 runtime 案例。 |
 | 21 | [RAG / Agent 推理负载](rag-agent-workloads.md) | 研究复合推理链路、工具调用、代码执行沙箱、沙箱快启、PVM、缓存和端到端可靠性。 |
 | 22 | [Benchmark 方法与性能剖析](benchmark-profiling.md) | 把压测、profiling 和容量分析连接起来。 |
+
+### 从 token 预算到 TPOT 的算例
+
+从[连续批处理](batching.md)分配 32 个 token 的预算，到 [KV Cache](kv-cache.md) 查表写入、[图模式](../05-kernels-compilers/graph-replay.md)选择档位，再看[投机验证](speculative-decoding.md)实际提交多少个 token。最后用[指标时间线](metrics.md)区分客户端分包间隔与 TPOT。各页附有可独立打开的示意图或交互演示。
 
 ## 推理请求生命周期
 

@@ -3,8 +3,11 @@ title: Speculative Decoding
 domain: inference-systems
 status: draft
 owner: maintainers
+authors:
+  - alan
+  - Ikarosy
 license: CC-BY-4.0
-updated: 2026-06-08
+updated: 2026-12-17
 ---
 
 # Speculative Decoding
@@ -56,7 +59,7 @@ Draft 可以是一个小模型、一个额外预测头、一个 n-gram 规则，
 3. target model 一次性计算这些候选 token 的概率。
 4. 系统按规则接受其中一段前缀。
 5. 被接受的 token 一次性加入输出。
-6. 如果某个 token 不被接受，就回退到目标模型给出的 token。
+6. 首次拒绝时补一个修正 token。全部接受时可以再取一个额外 token。
 7. 继续下一轮。
 
 ```mermaid
@@ -67,7 +70,7 @@ flowchart TB
     D --> E{"候选 token 是否被接受"}
     E -- "接受多个" --> F["一次输出多个 token"]
     E -- "部分接受" --> G["接受前缀并修正分叉 token"]
-    E -- "不接受" --> H["使用 target model token"]
+    E -- "不接受" --> H["在首位生成修正 token"]
     F --> I["进入下一轮 Decode"]
     G --> I
     H --> I
@@ -129,9 +132,31 @@ Verify 的成本通常比 draft 高得多，所以优化目标是：尽量让一
 
 Accept 表示候选 token 被接受。
 
-如果 draft 猜了 4 个 token，target model 接受了前 3 个，那么这一轮就相当于目标模型前进了 3 个 token。如果只接受 0 个或 1 个，收益就很有限。
+如果 draft 猜了 4 个 token，前 3 个被接受、最后一个被拒绝，那么本轮接受长度为 3。补上修正 token 后，本轮输出长度为 4。统计时要分开记录这两个量。
 
 acceptance rate 是评估 Speculative Decoding 的核心指标。
+
+### 三个草稿 token 为什么对应四行 logits
+
+[切换全部接受、中途拒绝和首位拒绝](../assets/ai-infra/speculative-decoding.html)。已知前缀为 `[0, 1, 2]`，草稿给出 `[3′, 4′, 5′]`。若 0、1 已在目标模型 KV 中，可把 `[2, 3′, 4′, 5′]` 一次送入模型。因果掩码让四行 logits 分别对应四个前缀。这四行属于同一请求，框架可以共用历史 KV。
+
+| 目标模型看到的前缀 | 该行预测 | 可以使用该行的条件 |
+| --- | --- | --- |
+| 0、1、2 | 位置 3 | 始终可以 |
+| 0、1、2、3′ | 位置 4 | 3′ 已接受 |
+| 0、1、2、3′、4′ | 位置 5 | 3′、4′ 已接受 |
+| 0、1、2、3′、4′、5′ | 位置 6 | 三个草稿都已接受 |
+
+以贪心解码为例，逐个比较草稿与目标模型的 top-1。若 3′ 匹配而 4′ 不匹配，本轮只提交 3′ 和位置 4 的修正 token。后两行依赖已经被拒绝的 4′，预测和相应的临时 KV 都要失效。首位就拒绝时只提交一个修正 token。全部通过时才使用第 4 行的额外 token（bonus），在没有触发停止条件时共推进 4 个位置。
+
+### Speculative Sampling 如何修正拒绝位置
+
+在[经典投机采样算法](https://proceedings.mlr.press/v202/leviathan23a.html)中，设同一前缀下目标分布为 `p`，草稿分布为 `q`，候选 `x` 由 `q` 采出。抽取均匀随机数 `u`，当 `u < min(1, p(x) / q(x))` 时接受。
+
+- 第一个候选的 `q(x) = 0.40`、`p(x) = 0.35`，接受概率为 0.875。若 `u = 0.42`，接受并检查下一位。
+- 第二个候选的 `q(x) = 0.50`、`p(x) = 0.10`，接受概率为 0.20。若 `u = 0.65`，拒绝并从整个词表上的 `normalize(max(p − q, 0))` 采一个修正 token，结束本轮。
+
+这一步补回了目标分布中草稿覆盖不足的概率质量。直接从未经修正的 `p` 重采通常会改变最终分布。比较[每轮处理量](batching.md)和[客户端输出间隔](metrics.md)时，还要扣除草稿、验证、采样及 KV 回退的时间成本。
 
 ## Acceptance Rate 为什么关键
 

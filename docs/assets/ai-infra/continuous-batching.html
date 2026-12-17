@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Infra：请求调度与 Continuous Batching</title>
+<style>
+:root {
+  --surface-1:      #fcfcfb;
+  --surface-2:      #f9f9f7;
+  --text-primary:   #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted:     #898781;
+  --gridline:       #e1e0d9;
+  --baseline:       #c3c2b7;
+  --border:         rgba(11,11,11,0.10);
+
+  --blue:           #2a78d6;
+  --blue-100:       #cde2fb;
+  --blue-200:       #9ec5f4;
+  --blue-300:       #6da7ec;
+  --blue-600:       #184f95;
+
+  --violet:         #4a3aa7;
+  --violet-100:     #e7e5f6;
+
+  --yellow:         #eda100;
+  --yellow-100:     #fef2cd;
+  --yellow-600:     #8a5d00;
+
+  --good:           #0ca30c;
+  --good-bg:        #d4f0d4;
+  --critical:       #d03b3b;
+  --critical-bg:    #fad9d9;
+
+  --radius: 8px;
+  --radius-sm: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-1:      #1a1a19;
+    --surface-2:      #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+
+    --blue:           #3987e5;
+    --blue-100:       #1a3152;
+    --blue-200:       #1e3e64;
+    --blue-300:       #2a78d6;
+    --blue-600:       #9ec5f4;
+
+    --violet:         #9085e9;
+    --violet-100:     #25223d;
+
+    --yellow:         #c98500;
+    --yellow-100:     #3d2e14;
+    --yellow-600:     #f5c75a;
+
+    --good:           #0ca30c;
+    --good-bg:        #1a3018;
+    --critical:       #e66767;
+    --critical-bg:    #3d1a1a;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: auto; }
+
+body {
+  font-size: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px 64px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container { max-width: 960px; width: 100%; min-width: 0; }
+
+.header { text-align: center; margin-bottom: 24px; }
+.header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.header p {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin-top: 10px;
+  line-height: 1.75;
+}
+
+.step-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.step-btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.step-btn:hover { border-color: var(--blue); color: var(--blue); }
+.step-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+.card {
+  background: var(--surface-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 32px 28px;
+  margin-bottom: 24px;
+}
+.step-description { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.step-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+  line-height: 1.7;
+}
+.step-subtitle:empty { display: none; }
+.panel { display: none; }
+.panel.active { display: block; }
+
+h3 { font-size: 16px; font-weight: 650; margin: 24px 0 10px; }
+p, li { font-size: 16px; line-height: 1.8; color: var(--text-secondary); }
+p + p { margin-top: 12px; }
+ul, ol { padding-left: 20px; }
+li + li { margin-top: 8px; }
+strong { color: var(--text-primary); font-weight: 650; }
+code {
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  font-size: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+.phase-box code, .meta-panel code, .snippet pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.phase-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin: 16px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
+.phase-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+.phase-dot.blue { background: var(--blue); }
+.phase-dot.yellow { background: var(--yellow); }
+.phase-box strong { color: var(--text-primary); }
+
+
+[hidden] { display: none !important; }
+button, select { font: inherit; }
+button:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+a { color: var(--blue-600); text-underline-offset: 3px; }
+.card h2 { font-size: 17px; line-height: 1.6; margin-bottom: 16px; font-weight: 650; }
+.card h3 { margin: 22px 0 8px; }
+.card > section > h3:first-child { margin-top: 0; }
+.note { font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+.formula { padding: 14px 16px; margin: 16px 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; font-family: ui-monospace, monospace; font-size: 17px; line-height: 1.7; overflow-x: auto; }
+.case { margin: 16px 0; padding: 16px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; min-width: 0; }
+.case-title { font-size: 14px; font-weight: 650; line-height: 1.7; margin-bottom: 12px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+.pair .case { margin: 0; }
+.pipeline { display: flex; align-items: stretch; gap: 8px; }
+.kernel { flex: 1; min-width: 0; padding: 14px 8px; border-radius: 4px; border: 1px solid var(--blue-300); background: var(--blue-100); text-align: center; color: var(--blue-600); font-weight: 650; font-size: 14px; line-height: 1.6; }
+.kernel small { display: block; margin-top: 6px; color: var(--text-secondary); font-weight: 400; font-size: 13px; }
+.kernel.fused { border-color: var(--violet); background: var(--violet-100); color: var(--violet); }
+.arrow { display: flex; align-items: center; color: var(--text-muted); flex: 0 0 auto; }
+.memory { font-size: 13px; line-height: 1.7; margin-top: 10px; color: var(--text-secondary); }
+.table-wrap { overflow-x: auto; margin: 14px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.7; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; text-align: left; color: var(--text-secondary); }
+th { color: var(--text-primary); font-weight: 650; background: var(--surface-2); }
+.tuning td:first-child { width: 22%; }
+.toolbar { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin: 14px 0; font-size: 14px; color: var(--text-secondary); }
+select { max-width: 100%; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 4px; padding: 5px 9px; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+.stat { border: 1px solid var(--border); border-radius: 4px; padding: 12px; background: var(--surface-1); }
+.stat strong { display: block; font-size: 21px; color: var(--blue-600); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 13px; color: var(--text-secondary); }
+.block-list { display: grid; gap: 8px; margin-top: 12px; }
+.block-row { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: 10px; align-items: center; }
+.block-label { font-size: 13px; font-weight: 650; color: var(--text-secondary); }
+.cells { display: grid; gap: 5px; }
+.cell { padding: 8px 0; min-width: 0; text-align: center; border: 1px solid var(--blue-300); border-radius: 4px; color: var(--blue-600); background: var(--blue-100); font-size: 13px; }
+.cell.masked { color: var(--text-muted); background: var(--surface-1); border: 1px dashed var(--baseline); }
+.legend { font-size: 13px; color: var(--text-secondary); line-height: 1.7; margin-top: 12px; }
+.snippet { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin: 14px 0; }
+.snippet .tag { font-size: 13px; color: var(--text-secondary); padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+pre { padding: 14px 16px; overflow-x: auto; line-height: 1.65; font-size: 13px; background: var(--surface-2); tab-size: 4; }
+pre code { font: inherit; border: 0; padding: 0; background: none; }
+.code-key { margin-top: 12px; }
+.code-key li { font-size: 14px; }
+details { font-size: 14px; color: var(--text-secondary); margin-top: 14px; }
+summary { cursor: pointer; line-height: 1.7; }
+.references { padding: 0 4px; }
+.references ul { margin-top: 8px; }
+.references li { font-size: 13px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+@media (max-width: 720px) { body { padding: 24px 12px 48px; } .card { padding: 22px 16px; } .header h1 { font-size: 24px; } .step-btn { font-size: 14px; padding: 8px 12px; } .pair { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .case { padding: 12px; } .stat-grid { gap: 6px; } .stat { padding: 10px 8px; } .stat strong { font-size: 18px; } .block-row { grid-template-columns: 76px minmax(0,1fr); gap: 6px; } .cell { font-size: 11px; padding: 8px 0; } .table-wrap table { min-width: 510px; } }
+
+.sub-controls { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; }
+.sub-btn { padding:7px 14px; border:1px solid var(--border); border-radius:4px; color:var(--text-secondary); background:var(--surface-1); font:inherit; font-size:14px; cursor:pointer; }
+.sub-btn.active { border-color:var(--blue-300); background:var(--blue-100); color:var(--blue-600); }
+.schedule-scroll { overflow-x:auto; }
+.schedule-grid { min-width:540px; display:grid; grid-template-columns:76px repeat(6,minmax(68px,1fr)); gap:6px; }
+.schedule-label, .schedule-head { padding:8px 2px; font-size:13px; color:var(--text-secondary); text-align:center; }
+.schedule-label { font-weight:650; }
+.slot { display:flex; justify-content:center; align-items:center; border:1px solid var(--border); border-radius:4px; min-height:40px; padding:7px 4px; font-size:13px; text-align:center; }
+.slot.decode, .budget-decode { border-color:var(--blue-300); background:var(--blue-100); color:var(--blue-600); }
+.slot.prefill, .budget-prefill { border-color:var(--violet); background:var(--violet-100); color:var(--violet); }
+.slot.wait { border:1px dashed var(--baseline); color:var(--text-muted); }
+.slot.idle { color:var(--text-muted); border-style:dashed; }
+.budget-bar { display:flex; gap:4px; height:34px; margin:14px 0 10px; }
+.budget-part { min-width:0; display:flex; justify-content:center; align-items:center; border:1px solid; border-radius:4px; font-size:13px; font-weight:650; }
+.sequence { display:flex; align-items:stretch; gap:8px; margin:16px 0; }
+.sequence .kernel { display:flex; justify-content:center; align-items:center; }
+@media (max-width:600px) { .sequence { flex-direction:column; } .sequence .arrow { justify-content:center; transform:rotate(90deg); } .sequence .kernel { flex:auto; } }
+.article-link {display:inline-block; font-size:14px; margin-bottom:16px; color:var(--blue-600); text-decoration:underline;}
+.container { min-width:0; }
+@media (max-width:600px) {
+  body {padding:12px;}
+  .card {padding:12px;}
+  .step-controls {flex-wrap:wrap;}
+  .panel, .sub-panel, .compare-case {min-width:0; overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+<main class="container">
+  <a class="article-link" href="../../03-inference-systems/batching/">← 返回知识库正文</a>
+<header class="header"><h1>AI Infra：请求调度与 Continuous Batching</h1></header>
+<nav class="step-controls" role="tablist" aria-label="专题导航"><button type="button" id="tab-0" class="step-btn active" role="tab" aria-controls="panel-0" aria-selected="true" tabindex="0">① 为什么连续批处理</button>
+<button type="button" id="tab-1" class="step-btn" role="tab" aria-controls="panel-1" aria-selected="false" tabindex="-1">② 每轮如何调度</button>
+<button type="button" id="tab-2" class="step-btn" role="tab" aria-controls="panel-2" aria-selected="false" tabindex="-1">③ 混合与分块</button>
+<button type="button" id="tab-3" class="step-btn" role="tab" aria-controls="panel-3" aria-selected="false" tabindex="-1">④ KV 与抢占</button>
+<button type="button" id="tab-4" class="step-btn" role="tab" aria-controls="panel-4" aria-selected="false" tabindex="-1">⑤ 配置与取舍</button></nav>
+<div class="card"><section id="panel-0" class="panel active" role="tabpanel" aria-labelledby="tab-0"><h2>以迭代为单位调整 batch</h2>
+<p><strong>Continuous Batching（连续批处理）按推理迭代重新组织 batch：</strong>已完成请求退出，等待请求可在下一轮加入，无需等整批请求全部结束。</p>
+<p class="note">prefill（预填充）处理 prompt；decode（解码）基于已有上下文继续生成。普通自回归 decode 通常每请求每步处理 1 个 token，投机验证时可处理多个。</p>
+<div class="case">
+  <div class="case-title">最多同时处理 2 条请求：A 先完成，C 能否及时加入？</div>
+  <div class="sub-controls" role="group" aria-label="批处理方式"><button type="button" class="sub-btn active" data-schedule="continuous" aria-pressed="true">连续批处理</button><button type="button" class="sub-btn" data-schedule="fixed" aria-pressed="false">固定 batch 对照</button></div>
+  <div class="schedule-scroll"><div id="scheduleGrid" class="schedule-grid" role="img" aria-label="请求在不同调度轮次中的执行情况"></div></div>
+  <div id="scheduleNote" class="legend" aria-live="polite"></div>
+</div>
+<p class="note">蓝色是 decode，紫色是 prefill。A、B 已在 decode，C 等待进入 prefill；为突出补位逻辑，设 C 的 prefill 可一轮完成。横轴是调度轮次，不代表各轮耗时相同。</p>
+<h3>连续批处理解决什么问题？</h3>
+<p>请求长度不同，完成时间也不同。每轮补位可以减少短请求结束后留下的空闲位置，降低等待并提高设备利用率；实际 batch 大小仍受可用请求、token 预算和 KV Cache（Key/Value Cache，注意力键值缓存）限制。</p>
+</section>
+<section id="panel-1" class="panel" role="tabpanel" aria-labelledby="tab-1" hidden><h2>同时满足请求数、token 与 KV 约束</h2>
+<p><strong>调度既要选请求，也要决定每个请求本轮处理多少个 token。</strong>请求数和 token 总数是两个不同的约束。</p>
+<div class="table-wrap"><table><thead><tr><th>约束</th><th>含义</th></tr></thead><tbody>
+<tr><td><code>max_num_seqs</code></td><td>本轮最多处理的请求 / 序列数，不是每轮一定要凑满的数量。</td></tr>
+<tr><td><code>max_num_batched_tokens</code></td><td>本轮各请求实际处理的 token 数之和的上限，不是历史上下文长度之和。</td></tr>
+<tr><td>可用 KV Cache</td><td>必须能为参与请求保存或扩展所需的 KV；满足 token 预算不代表一定有空间。</td></tr>
+</tbody></table></div>
+<div class="formula">本轮 token 总数 = Σ 每条请求本轮处理的 token 个数</div>
+<p>例如 1 条 prefill 处理 28 个 token，2 条动态投机 decode 分别处理 3 个和 1 个 token：本轮是 <strong>3 条请求、32 个 token</strong>，需同时满足这两个限制。</p>
+<h3>每轮的基本流程</h3>
+<div class="sequence"><div class="kernel">选择请求<br>分配 token 预算</div><span class="arrow" aria-hidden="true">→</span><div class="kernel">申请或复用 KV<br>准备 batch</div><span class="arrow" aria-hidden="true">→</span><div class="kernel">执行 forward<br>采样与更新状态</div></div>
+<p class="note">具体排序受框架版本、调度策略和资源条件影响；等待队列并不等于本轮执行 batch。</p>
+</section>
+<section id="panel-2" class="panel" role="tabpanel" aria-labelledby="tab-2" hidden><h2>将 prefill 拆分到每轮预算中</h2>
+<p><strong>Chunked Prefill（分块预填充）将长 prompt 的处理拆成多轮，允许 prefill 与 decode 共享一轮 token 预算。</strong>它拆分的是 prompt 计算，不是将一个请求拆成多个独立请求。</p>
+<div class="case">
+  <div class="case-title">预算示意：先安排 decode，剩余预算给一个长 prefill</div>
+  <p class="note">假设可处理 3 条请求，KV 空间充足；长 prefill 还有 100 个 token 待处理。</p>
+  <div class="toolbar"><label for="tokenBudget">本轮 token 预算</label><select id="tokenBudget"><option value="16">16</option><option value="32" selected>32</option><option value="64">64</option></select><label for="decodeShape">两条 decode 请求</label><select id="decodeShape"><option value="normal">普通：1 + 1</option><option value="spec" selected>动态投机：3 + 1</option></select></div>
+  <div class="budget-bar" role="img" aria-label="本轮 token 预算分配"><div id="decodeBar" class="budget-part budget-decode"></div><div id="prefillBar" class="budget-part budget-prefill"></div></div>
+  <div class="stat-grid" aria-live="polite"><div class="stat"><strong id="decodeCount">4</strong><span>蓝色 · decode token</span></div><div class="stat"><strong id="prefillCount">28</strong><span>紫色 · prefill token</span></div><div class="stat"><strong id="prefillLeft">72</strong><span>prefill 留待后续轮次</span></div></div>
+  <p id="budgetNote" class="note"></p>
+</div>
+<p>vLLM V1 的常见 chunked prefill 策略优先安排 decode，并用剩余预算处理 prefill。这样可减少长 prefill 对已有 decode 的阻塞；但混合 batch 仍可能拉长单轮耗时。</p>
+<p class="note">上图仅演示 token 预算，未模拟多模态、KV 分配和后端对齐限制，不是完整调度器或性能预测。</p>
+</section>
+<section id="panel-3" class="panel" role="tabpanel" aria-labelledby="tab-3" hidden><h2>计算预算之外，还要有 KV 空间</h2>
+<p><strong>token 预算限制本轮计算量；KV Cache 限制请求状态能否继续驻留。</strong>两个限制需要同时满足。</p>
+<div class="pair"><div class="case"><div class="case-title">当前步处理量相同</div><p>两条普通 decode 请求，本步都只处理 1 个 token。</p></div><div class="case"><div class="case-title">KV 占用可能差很多</div><p>已有上下文分别为 32 和 8192 个 token，保存的历史 KV 规模不同。</p></div></div>
+<h3>空间不足时会怎样？</h3>
+<p>框架可能暂缓接纳新请求，或抢占部分运行中请求。vLLM V1 常见的抢占方式是释放其 KV，之后重新调度并重算所需上下文；它会增加额外工作和请求延迟。</p>
+<h3>请求结束后</h3>
+<p>释放请求对 KV block 的占用，使资源可供后续请求使用；启用前缀缓存时，部分块可能继续作为可复用缓存保留，并非立即清空全部内容。</p>
+<div class="phase-box"><span class="phase-dot yellow"></span><div>增大 batch 并非总能提高性能。若频繁触发抢占与重算，应同时检查并发请求数、上下文长度和 KV Cache 预算。</div></div>
+</section>
+<section id="panel-4" class="panel" role="tabpanel" aria-labelledby="tab-4" hidden><h2>用延迟与吞吐共同评估</h2>
+<div class="snippet"><div class="tag">vLLM 参数示例 · 数值仅用于说明</div><pre><code>vllm serve &lt;model&gt; \
+  --max-num-seqs 4 \
+  --max-num-batched-tokens 2048 \
+  --max-model-len 8192 \
+  --enable-chunked-prefill</code></pre></div>
+<p class="note">max_model_len 约束单请求的总序列长度；其余两个参数分别限制本轮请求数和 token 数。默认值与支持范围以所用版本和后端为准。</p>
+<div class="table-wrap"><table><thead><tr><th>调整方向</th><th>收益与代价</th></tr></thead><tbody>
+<tr><td>增加每轮 token 预算</td><td>可能减少 prefill 拆分、提升吞吐；单轮计算也可能更长，影响已有 decode 的响应间隔。</td></tr>
+<tr><td>降低每轮 token 预算</td><td>减少 prefill 在一轮中的工作量；长 prompt 可能需要更多轮才能完成。</td></tr>
+<tr><td>增加请求数上限</td><td>有机会合并更多请求，但也提高 KV 压力；设备已饱和时，单请求延迟可能增加。</td></tr>
+</tbody></table></div>
+<h3>用什么指标判断？</h3>
+<p>联合观察吞吐、TTFT（Time To First Token，首 token 延迟）、ITL（Inter-Token Latency，相邻生成 token 的间隔）、排队时间与抢占次数，不能只看吞吐。</p>
+<h3>与图档位的关系</h3>
+<p>调度先确定实际请求及 token 数，runner 再按图档位补齐执行形状。<strong>增加图档位不会扩大调度预算。</strong>详见<a href="graph-replay.html">图模式与重放档位</a>。</p>
+</section></div>
+<footer class="references"><details><summary>参考资料</summary><ul><li><a href="https://www.usenix.org/conference/osdi22/presentation/yu" target="_blank" rel="noopener">Orca：Iteration-level Scheduling</a></li><li><a href="https://docs.vllm.ai/en/latest/configuration/optimization/" target="_blank" rel="noopener">vLLM：Chunked Prefill 与抢占</a></li><li><a href="https://docs.vllm.ai/en/latest/api/vllm/config/scheduler/" target="_blank" rel="noopener">vLLM：Scheduler 配置</a></li></ul></details></footer>
+</main>
+<script>
+const tabButtons = Array.from(document.querySelectorAll('.step-btn'));
+const tabPanels = Array.from(document.querySelectorAll('.panel'));
+function showStep(index) {
+  tabButtons.forEach((button, i) => {
+    button.classList.toggle('active', i === index);
+    button.setAttribute('aria-selected', String(i === index));
+    button.tabIndex = i === index ? 0 : -1;
+    tabPanels[i].hidden = i !== index;
+    tabPanels[i].classList.toggle('active', i === index);
+  });
+}
+tabButtons.forEach((button, index) => {
+  button.addEventListener('click', () => showStep(index));
+  button.addEventListener('keydown', event => {
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabButtons.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + tabButtons.length) % tabButtons.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabButtons.length - 1;
+    else return;
+    event.preventDefault(); showStep(next); tabButtons[next].focus();
+  });
+});
+showStep(0);
+
+
+function renderSchedule(kind) {
+  const fixed = kind === 'fixed';
+  const rows = fixed ? [
+    ['A', ['D','D','I','I','','']], ['B', ['D','D','D','D','','']], ['C', ['W','W','W','W','P','D']]
+  ] : [
+    ['A', ['D','D','','','','']], ['B', ['D','D','D','D','','']], ['C', ['W','W','P','D','','']]
+  ];
+  const label = {D:'decode',P:'prefill',W:'等待',I:'空闲','':'—'};
+  const cls = {D:'decode',P:'prefill',W:'wait',I:'idle','':'idle'};
+  const header = '<div class="schedule-head">请求 / 轮次</div>' + Array.from({length:6},(_,i)=>`<div class="schedule-head">${i+1}</div>`).join('');
+  document.getElementById('scheduleGrid').innerHTML = header + rows.map(([name,stages]) => `<div class="schedule-label">${name}</div>` + stages.map(stage=>`<div class="slot ${cls[stage]}">${label[stage]}</div>`).join('')).join('');
+  document.getElementById('scheduleNote').textContent = fixed ? '固定 batch 对照：A 第 2 轮结束后，仍等 B 第 4 轮结束，C 才能在第 5 轮加入。' : '连续批处理：A 第 2 轮结束，C 在第 3 轮加入，先执行 prefill，再进入 decode。';
+  document.querySelectorAll('[data-schedule]').forEach(button => {
+    const active = button.dataset.schedule === kind;
+    button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active));
+  });
+}
+function updateBudget() {
+  const budget = Number(document.getElementById('tokenBudget').value);
+  const decode = document.getElementById('decodeShape').value === 'spec' ? 4 : 2;
+  const prefill = Math.min(100, budget - decode);
+  document.getElementById('decodeCount').textContent = String(decode);
+  document.getElementById('prefillCount').textContent = String(prefill);
+  document.getElementById('prefillLeft').textContent = String(100 - prefill);
+  document.getElementById('decodeBar').style.flex = String(decode);
+  document.getElementById('decodeBar').textContent = String(decode);
+  document.getElementById('prefillBar').style.flex = String(prefill);
+  document.getElementById('prefillBar').textContent = String(prefill);
+  document.getElementById('budgetNote').textContent = `本轮 3 条请求，共 ${decode} + ${prefill} = ${decode + prefill} 个 token；prefill 尚余 ${100-prefill} 个，后续继续处理。`;
+}
+document.querySelectorAll('[data-schedule]').forEach(button=>button.addEventListener('click',()=>renderSchedule(button.dataset.schedule)));
+document.getElementById('tokenBudget').addEventListener('change',updateBudget);
+document.getElementById('decodeShape').addEventListener('change',updateBudget);
+renderSchedule('continuous'); updateBudget();
+</script>
+</body>
+</html>

@@ -84,6 +84,9 @@ Use this file as a compact ingestion target when an AI system cannot crawl the f
 - 04-training-systems/deepspeed-megatron-fsdp.md - DeepSpeed、Megatron-LM 与 PyTorch FSDP
 - 05-kernels-compilers/index.md - Kernel、算子与编译优化
 - 05-kernels-compilers/attention-computation-patterns.md - Attention 机制与计算模式
+- 05-kernels-compilers/deepseek-sparse-attention.md - DSA 与跨层索引复用
+- 05-kernels-compilers/operator-dispatch-sync.md - 算子下发与同步
+- 05-kernels-compilers/graph-replay.md - 推理图模式与重放档位
 - 05-kernels-compilers/triton.md - Triton Kernel 编程
 - 05-kernels-compilers/torchinductor.md - TorchInductor 与 PyTorch 编译栈
 - 05-kernels-compilers/mlir-ai-compiler-ir.md - MLIR 与 AI 编译 IR
@@ -258,7 +261,7 @@ URL: https://amoursec.github.io/aikg/knowledge-map/
 status: reviewed
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-12-11
+updated: 2026-12-17
 
 # AI 知识地图
 
@@ -345,6 +348,9 @@ updated: 2026-12-11
       <ul>
         <li class="kg-node-main"><a href="../05-kernels-compilers/">5 Kernel、算子与编译优化</a></li>
         <li class="kg-node-child"><a href="../05-kernels-compilers/attention-computation-patterns/">Attention 机制与计算模式</a></li>
+        <li class="kg-node-child"><a href="../05-kernels-compilers/deepseek-sparse-attention/">DSA 与跨层索引复用</a></li>
+        <li class="kg-node-child"><a href="../05-kernels-compilers/operator-dispatch-sync/">算子下发与同步</a></li>
+        <li class="kg-node-child"><a href="../05-kernels-compilers/graph-replay/">推理图模式与重放档位</a></li>
         <li class="kg-node-child"><a href="../05-kernels-compilers/triton/">Triton Kernel 编程</a></li>
         <li class="kg-node-child"><a href="../05-kernels-compilers/torchinductor/">TorchInductor 与 PyTorch 编译栈</a></li>
         <li class="kg-node-child"><a href="../05-kernels-compilers/mlir-ai-compiler-ir/">MLIR 与 AI 编译 IR</a></li>
@@ -453,7 +459,8 @@ updated: 2026-12-11
 
 ### 5 Kernel、算子与编译优化
 
-- 计算模式：[Attention 机制与计算模式](05-kernels-compilers/attention-computation-patterns.md)
+- 计算模式：[Attention 机制与计算模式](05-kernels-compilers/attention-computation-patterns.md)、[DSA 与跨层索引复用](05-kernels-compilers/deepseek-sparse-attention.md)
+- 运行时执行：[算子下发与同步](05-kernels-compilers/operator-dispatch-sync.md)、[推理图模式与重放档位](05-kernels-compilers/graph-replay.md)
 - Kernel 编程：[Triton Kernel 编程](05-kernels-compilers/triton.md)、[TileLang：面向 AI Kernel 的 Tile 编程模型](05-kernels-compilers/tilelang.md)、[Ascend C 单算子开发流程与验证](05-kernels-compilers/ascendc-operator-development.md)
 - 编译栈与 IR：[TorchInductor 与 PyTorch 编译栈](05-kernels-compilers/torchinductor.md)、[MLIR 与 AI 编译 IR](05-kernels-compilers/mlir-ai-compiler-ir.md)
 - 激进融合与自动生成：[MegaKernel、Persistent Kernel 与自动生成](05-kernels-compilers/megakernel-persistent-automatic-generation.md)
@@ -546,7 +553,7 @@ URL: https://amoursec.github.io/aikg/contribution-leaderboard/
 status: reviewed
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-12-12
+updated: 2026-12-17
 
 # 贡献排行榜
 
@@ -554,11 +561,11 @@ updated: 2026-12-12
 
 查看贡献者浏览量、贡献文章数和热门文章三张每日榜单。
 
-榜单更新：**2026-12-12**（UTC+8）。每天 23:17 自动更新，任务执行可能略有延迟。
+榜单更新：**2026-12-17**（UTC+8）。每天 23:17 自动更新，任务执行可能略有延迟。
 
-统计范围：**110 篇文章** · **1 位贡献者** · **423 次累计浏览**。
+统计范围：**110 篇文章** · **1 位贡献者** · **484 次累计浏览**。
 
-浏览量快照最近变更：2026-12-09 09:19:45（UTC+8）；浏览量未变化时保留该时间。
+浏览量快照最近变更：2026-12-17 06:39:26（UTC+8）；浏览量未变化时保留该时间。
 
 ## 贡献者浏览量排行榜 Top 10
 
@@ -566,7 +573,7 @@ updated: 2026-12-12
 
 | 排名 | 贡献者 | 文章数 | 累计浏览量 |
 | ---: | --- | ---: | ---: |
-| 1 | alan | 110 | 423 |
+| 1 | alan | 110 | 484 |
 
 目前共有 1 位贡献者，按实际人数展示。
 
@@ -586,16 +593,16 @@ updated: 2026-12-12
 
 | 排名 | 文章 | 作者 | 累计浏览量 |
 | ---: | --- | --- | ---: |
-| 1 | [AI 基础概念](02-ai-workloads/ai-fundamentals.md) | alan | 35 |
-| 2 | [NPU 架构基础](12-hardware-basics/npu-basics.md) | alan | 31 |
-| 3 | [GPU 架构基础](12-hardware-basics/gpu-architecture-basics.md) | alan | 28 |
-| 4 | [Ascend 910 系列平台要点](12-hardware-basics/ascend-910-series.md) | alan | 22 |
-| 5 | [Transformer 流程与原理](02-ai-workloads/transformer.md) | alan | 20 |
-| 6 | [Ascend 950 系列平台要点](12-hardware-basics/ascend-950-series.md) | alan | 14 |
-| 7 | [训练过程与原理](02-ai-workloads/training-primer.md) | alan | 13 |
-| 8 | [多模态原理](02-ai-workloads/multimodal-primer.md) | alan | 11 |
-| 9 | [EP Size 与大 EP / 小 EP](03-inference-systems/ep-size-large-small-ep.md) | alan | 11 |
-| 10 | [TileLang：面向 AI Kernel 的 Tile 编程模型](05-kernels-compilers/tilelang.md) | alan | 11 |
+| 1 | [AI 基础概念](02-ai-workloads/ai-fundamentals.md) | alan | 37 |
+| 2 | [GPU 架构基础](12-hardware-basics/gpu-architecture-basics.md) | alan | 33 |
+| 3 | [NPU 架构基础](12-hardware-basics/npu-basics.md) | alan | 32 |
+| 4 | [Ascend 910 系列平台要点](12-hardware-basics/ascend-910-series.md) | alan | 23 |
+| 5 | [Transformer 流程与原理](02-ai-workloads/transformer.md) | alan | 22 |
+| 6 | [训练过程与原理](02-ai-workloads/training-primer.md) | alan | 18 |
+| 7 | [EP Size 与大 EP / 小 EP](03-inference-systems/ep-size-large-small-ep.md) | alan | 15 |
+| 8 | [Ascend 950 系列平台要点](12-hardware-basics/ascend-950-series.md) | alan | 14 |
+| 9 | [多模态原理](02-ai-workloads/multimodal-primer.md) | alan | 12 |
+| 10 | [推理请求生命周期](03-inference-systems/request-lifecycle.md) | alan | 11 |
 
 ## 统计口径
 
@@ -5576,7 +5583,7 @@ domain: inference-systems
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-06-25
+updated: 2026-12-17
 
 # 推理系统与优化
 
@@ -5616,6 +5623,10 @@ updated: 2026-06-25
 | 20 | [SGLang](sglang.md) | 作为结构化生成和高性能 runtime 案例。 |
 | 21 | [RAG / Agent 推理负载](rag-agent-workloads.md) | 研究复合推理链路、工具调用、代码执行沙箱、沙箱快启、PVM、缓存和端到端可靠性。 |
 | 22 | [Benchmark 方法与性能剖析](benchmark-profiling.md) | 把压测、profiling 和容量分析连接起来。 |
+
+### 从 token 预算到 TPOT 的算例
+
+从[连续批处理](batching.md)分配 32 个 token 的预算，到 [KV Cache](kv-cache.md) 查表写入、[图模式](../05-kernels-compilers/graph-replay.md)选择档位，再看[投机验证](speculative-decoding.md)实际提交多少个 token。最后用[指标时间线](metrics.md)区分客户端分包间隔与 TPOT。各页附有可独立打开的示意图或交互演示。
 
 ## 推理请求生命周期
 
@@ -6168,7 +6179,7 @@ domain: inference-systems
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-06-04
+updated: 2026-12-17
 
 # 指标体系
 
@@ -6255,6 +6266,20 @@ TPOT 常见瓶颈包括：
 
 如果 TTFT 很低但用户看到输出一顿一顿，通常要看 TPOT 和 inter-token latency。对于长输出任务，TPOT 比 TTFT 更能决定总耗时。
 
+### 一次收到多个 token 时，怎样读 TPOT 和 ITL
+
+[查看推理性能指标时间线](../assets/ai-infra/inference-metrics.html)。以下为教学算例，客户端在 0 ms 发出 1,000 token 的请求，排队 50 ms，Prefill 和首 token 返回用时 160 ms。随后每步 [投机解码](speculative-decoding.md) 用 10 ms 生成草稿、40 ms 验证，假设没有额外传输延迟。
+
+| 客户端时间 | 收到的内容 | 距上次收到内容 |
+| --- | --- | --- |
+| 210 ms | t1 | 首包，TTFT = 210 ms |
+| 260 ms | t2、t3、t4 | 50 ms |
+| 310 ms | t5、t6 | 50 ms |
+
+以收到最后一个 token 为结束点，端到端延迟为 310 ms。首 token 后的 100 ms 共返回 5 个 token，因此 `TPOT = (310 − 210) / (6 − 1) = 20 ms/token`。只有一个输出 token 时，TPOT 无定义，统计时要说明如何处理。
+
+用户每隔 50 ms 才看到一次更新。如果工具按非空 chunk 记录 ITL，两个样本都是 50 ms。如果将同一包内的 token 记为同时到达，五个逐 token 间隔则为 50、0、0、50、0 ms。仅凭客户端的分包时间无法还原设备逐 token 的完成时刻。比较 p99 前要核对采样单位。
+
 ## 尾延迟：p50、p95、p99
 
 平均延迟经常会掩盖问题。在线服务更关心尾延迟，也就是最慢的一批请求。
@@ -6293,6 +6318,12 @@ TPOT 常见瓶颈包括：
 吞吐和延迟往往有冲突。batch 更大时，GPU 通常更忙，tokens/s 可能更高；但请求等待合批的时间也可能变长，TTFT 和尾延迟会变差。
 
 因此，不能只问“tokens/s 最高是多少”，还要问“在满足 TTFT、TPOT、p99 要求时，tokens/s 还能有多少”。
+
+### 按同一个压测窗口计算 tokens/s
+
+假设 25 秒内完整处理 100 条请求，每条输入 1,000 个 token、输出 200 个 token。请求吞吐为 4 req/s，输入、输出和总吞吐分别为 4,000、800、4,800 tok/s。分母是整个观测窗口的墙钟时间。
+
+只看稳定 Decode 阶段，假设所有请求一直活跃且同步推进，每步每请求平均输出 2.5 个 token。16 条请求每步耗时 50 ms，输出吞吐为 `16 × 2.5 / 0.05 = 800 tok/s`。若 64 条请求每步耗时 160 ms，输出吞吐升至 1,000 tok/s，但单请求 TPOT 从 20 ms 增至 64 ms。这里的并发数指持续参与计算的请求数。存在排队、Prefill、动态补位时，应直接统计窗口内的实际产出。
 
 ## Goodput：有用吞吐
 
@@ -6428,7 +6459,7 @@ domain: inference-systems
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-06-08
+updated: 2026-12-17
 
 # Batching
 
@@ -6548,6 +6579,23 @@ Decode batching 主要处理逐 token 生成：
 - 输出长度不同，请求会不断进入和退出 batch。
 
 因此，系统经常要处理 mixed workload：一边有新请求需要 Prefill，一边有老请求需要 Decode。调度器要决定：现在是先处理新的长 prompt，还是先让正在 streaming 的请求继续出 token。
+
+### 混合 batch 中的 Chunked Prefill 预算
+
+[切换固定批次和连续批次，调整每轮 token 预算](../assets/ai-infra/continuous-batching.html)。假设最多同时运行两条请求，A 先结束，B 还在 Decode，C 等待 Prefill。连续批处理允许 C 在下一轮补位。是否能加入，还要检查本轮可计算的 token 数和可用 KV 空间。
+
+再看一个三请求例子。两条 Decode 先占预算，第三条请求还有 100 个 prompt token。采用 Chunked Prefill 时，只处理放得下的那段，保留该请求的 KV 和进度，下一轮继续。
+
+| 本轮 token 上限 | 两条 Decode 的输入 | 本轮 Prefill | 剩余 Prefill |
+| ---: | ---: | ---: | ---: |
+| 16 | 1 + 1 | 14 | 86 |
+| 32 | 1 + 1 | 30 | 70 |
+| 32 | 3 + 1 | 28 | 72 |
+| 64 | 3 + 1 | 60 | 40 |
+
+第三行的 `3 + 1` 表示两条请求的验证或解码输入长度。验证后能接受多少候选要等模型执行完才能知道。三条请求总共处理 `28 + 3 + 1 = 32` 个 token。再由执行器匹配[图重放档位](../05-kernels-compilers/graph-replay.md)。
+
+在 [vLLM 的调度示例](https://docs.vllm.ai/en/latest/configuration/optimization/)中，`max_num_seqs` 限制每轮序列数，`max_num_batched_tokens` 限制每轮处理量，`max_model_len` 约束单请求总长度。已有上下文为 32 和 8,192 的两个请求即使都只追加一个 token，驻留的 KV 也可能相差很大。出现频繁抢占和重算时，联合检查 [KV 占用](kv-cache.md)、[准入策略](scheduling.md)、排队时间、TTFT 和输出间隔。迭代级调度的背景见 [Orca](https://www.usenix.org/conference/osdi22/presentation/yu)。
 
 ## 为什么 Batching 会增加延迟
 
@@ -6675,7 +6723,7 @@ domain: inference-systems
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-06-08
+updated: 2026-12-17
 
 # KV Cache
 
@@ -6855,6 +6903,34 @@ KV Cache 管理难，不只是因为它大，还因为请求形态很不规则�
 如果系统给每个请求预留一大块连续显存，短请求可能浪费很多空间；如果按需增长，又可能造成显存碎片。连续空间不够时，即使总剩余显存看起来还不少，也可能无法放下新的 KV Cache。
 
 这就是后面要讲 PagedAttention 的原因：它把 KV Cache 分成块，减少连续分配带来的浪费和碎片问题。
+
+## 用 block table 和 slot mapping 定位读写槽位
+
+[逐步查看 block table、slot mapping 和两组 KV 的布局](../assets/ai-infra/kv-cache.html)。假设每个 block 容纳 4 个 token，位置从 0 开始。请求 A 有 10 个 token，依次占用物理块 7、2、11。块 11 已写入 t8、t9，下一次写 t10 可以沿用这块。
+
+```python
+def slot_for(position, block_table, block_size):
+    logical, offset = divmod(position, block_size)
+    return block_table[logical] * block_size + offset
+
+assert slot_for(5, [7, 2, 11], 4) == 9
+assert slot_for(10, [7, 2, 11], 4) == 46
+```
+
+在这个简化布局里，一层的 K 和 V 各为 `[12, 4, 8, 128]`，四个轴依次为物理块、块内位置、KV 头、头维度。读历史 t5 时，查询 A 的第 1 个逻辑块得到物理块 2，在 K、V 中分别读 `[2, 1]`，每份形状为 `[8, 128]`。写新 token 时，可按本轮输入顺序预先算好一维 `slot_mapping` 向量，供写入算子逐项定位。这里的槽号以 token 为单位，具体张量布局、步幅和索引类型取决于后端。
+
+### 同一 cache 组的层如何共用块表
+
+假设 L0、L1 需要完整历史，L2、L3 只看最近 4 个位置。下面用 0 代表空块，B 是另一条长度为 5 的请求。
+
+| cache 组 | A 的块表 | B 的块表 | A 写 t10 的槽号 |
+| --- | --- | --- | --- |
+| L0、L1 全注意力 | [7, 2, 11] | [3, 8, 0] | `11 × 4 + 2 = 46` |
+| L2、L3 滑窗 | [0, 5, 9] | [1, 10, 0] | `9 × 4 + 2 = 38` |
+
+滑窗组可以归还 A 的第一块。第二块还包含窗口内的 t7，因此 t5 即使仍在存储中，也不能参与 t10 的滑窗注意力。块表定位存储，窗口和因果掩码决定哪些位置可见。组内各层使用相同的块号，读写各层自己的数据。跨请求命中[相同前缀](prefix-cache.md)时，还可能共享只读块，需要跟踪引用关系。
+
+继续阅读 [PagedAttention](paged-attention.md) 和 [vLLM 混合 KV 管理器设计](https://docs.vllm.ai/en/latest/design/hybrid_kv_cache_manager/)，了解分组、页面大小和物理内存池之间的关系。
 
 ## KV Cache 和 Batching 的关系
 
@@ -8715,7 +8791,7 @@ domain: inference-systems
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-06-08
+updated: 2026-12-17
 
 # Speculative Decoding
 
@@ -8766,7 +8842,7 @@ Draft 可以是一个小模型、一个额外预测头、一个 n-gram 规则，
 3. target model 一次性计算这些候选 token 的概率。
 4. 系统按规则接受其中一段前缀。
 5. 被接受的 token 一次性加入输出。
-6. 如果某个 token 不被接受，就回退到目标模型给出的 token。
+6. 首次拒绝时补一个修正 token。全部接受时可以再取一个额外 token。
 7. 继续下一轮。
 
 ```mermaid
@@ -8777,7 +8853,7 @@ flowchart TB
     D --> E{"候选 token 是否被接受"}
     E -- "接受多个" --> F["一次输出多个 token"]
     E -- "部分接受" --> G["接受前缀并修正分叉 token"]
-    E -- "不接受" --> H["使用 target model token"]
+    E -- "不接受" --> H["在首位生成修正 token"]
     F --> I["进入下一轮 Decode"]
     G --> I
     H --> I
@@ -8839,9 +8915,31 @@ Verify 的成本通常比 draft 高得多，所以优化目标是：尽量让一
 
 Accept 表示候选 token 被接受。
 
-如果 draft 猜了 4 个 token，target model 接受了前 3 个，那么这一轮就相当于目标模型前进了 3 个 token。如果只接受 0 个或 1 个，收益就很有限。
+如果 draft 猜了 4 个 token，前 3 个被接受、最后一个被拒绝，那么本轮接受长度为 3。补上修正 token 后，本轮输出长度为 4。统计时要分开记录这两个量。
 
 acceptance rate 是评估 Speculative Decoding 的核心指标。
+
+### 三个草稿 token 为什么对应四行 logits
+
+[切换全部接受、中途拒绝和首位拒绝](../assets/ai-infra/speculative-decoding.html)。已知前缀为 `[0, 1, 2]`，草稿给出 `[3′, 4′, 5′]`。若 0、1 已在目标模型 KV 中，可把 `[2, 3′, 4′, 5′]` 一次送入模型。因果掩码让四行 logits 分别对应四个前缀。这四行属于同一请求，框架可以共用历史 KV。
+
+| 目标模型看到的前缀 | 该行预测 | 可以使用该行的条件 |
+| --- | --- | --- |
+| 0、1、2 | 位置 3 | 始终可以 |
+| 0、1、2、3′ | 位置 4 | 3′ 已接受 |
+| 0、1、2、3′、4′ | 位置 5 | 3′、4′ 已接受 |
+| 0、1、2、3′、4′、5′ | 位置 6 | 三个草稿都已接受 |
+
+以贪心解码为例，逐个比较草稿与目标模型的 top-1。若 3′ 匹配而 4′ 不匹配，本轮只提交 3′ 和位置 4 的修正 token。后两行依赖已经被拒绝的 4′，预测和相应的临时 KV 都要失效。首位就拒绝时只提交一个修正 token。全部通过时才使用第 4 行的额外 token（bonus），在没有触发停止条件时共推进 4 个位置。
+
+### Speculative Sampling 如何修正拒绝位置
+
+在[经典投机采样算法](https://proceedings.mlr.press/v202/leviathan23a.html)中，设同一前缀下目标分布为 `p`，草稿分布为 `q`，候选 `x` 由 `q` 采出。抽取均匀随机数 `u`，当 `u < min(1, p(x) / q(x))` 时接受。
+
+- 第一个候选的 `q(x) = 0.40`、`p(x) = 0.35`，接受概率为 0.875。若 `u = 0.42`，接受并检查下一位。
+- 第二个候选的 `q(x) = 0.50`、`p(x) = 0.10`，接受概率为 0.20。若 `u = 0.65`，拒绝并从整个词表上的 `normalize(max(p − q, 0))` 采一个修正 token，结束本轮。
+
+这一步补回了目标分布中草稿覆盖不足的概率质量。直接从未经修正的 `p` 重采通常会改变最终分布。比较[每轮处理量](batching.md)和[客户端输出间隔](metrics.md)时，还要扣除草稿、验证、采样及 KV 回退的时间成本。
 
 ## Acceptance Rate 为什么关键
 
@@ -46080,7 +46178,7 @@ domain: kernels-compilers
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-10-12
+updated: 2026-12-17
 
 # Kernel、算子与编译优化
 
@@ -46135,6 +46233,9 @@ updated: 2026-10-12
 ## 专题入口
 
 - [Attention 机制与计算模式](attention-computation-patterns.md)：区分 attention pattern、exact/approx、kernel 实现和 KV Cache 管理，理解 Dense/Sparse/Flash/PagedAttention、MHA/MQA/GQA/MLA、Prefill/Decode、长上下文、显存 IO 和 benchmark 方法。
+- [DSA 与跨层索引复用](deepseek-sparse-attention.md) · 从 Lightning Indexer 打分与 Top-K 算例出发，比较 DeepSeek-V3.2、V4、V4.1-Flash 和 GLM-5.3 的候选范围、KV 与下标复用。
+- [算子下发与同步](operator-dispatch-sync.md) · 通过 NPU 张量视图、标量回传、布尔索引和缓冲区复用，定位 CPU 下发、D2H 同步与 H2D 开销。
+- [推理图模式与重放档位](graph-replay.md) · 对照 Eager、分段图和整图，从投机验证与混合 batch 的 token 数推导捕获档位，评估填充与资源成本。
 - [Triton Kernel 编程](triton.md)：面向 AI workload 的手写 Kernel，覆盖 block program、Triton 编译器、Triton AI 算子生成、JIT specialization、launch grid、tiling、资源模型、数值、autotune、PyTorch/Inductor 集成和端到端 benchmark。
 - [TorchInductor 与 PyTorch 编译栈](torchinductor.md)：面向 `torch.compile`、TorchDynamo、FX/ATen 图、AOTAutograd、Inductor lowering/fusion/scheduler/codegen、guard/recompile、dynamic shape、CUDA Graph、AOTInductor、生产上线和性能调试。
 - [MLIR 与 AI 编译 IR](mlir-ai-compiler-ir.md)：理解为什么 AI 编译需要多层 IR、dialect、lowering、bufferization、vector/GPU 后端，以及它和 Triton、TorchInductor、TileLang、MegaKernel 的关系。
@@ -47038,6 +47139,213 @@ Dense Attention、Sparse Attention 和 FlashAttention 是理解高效 Transforme
 
 ---
 
+# Document: DSA 与跨层索引复用
+
+Source: docs/05-kernels-compilers/deepseek-sparse-attention.md
+URL: https://amoursec.github.io/aikg/05-kernels-compilers/deepseek-sparse-attention/
+domain: kernels-compilers
+status: draft
+owner: maintainers
+license: CC-BY-4.0
+updated: 2026-12-17
+
+# DSA 与跨层索引复用
+
+生成一个 token 时，如果历史中有 131,072 个位置，主注意力只读其中 2,048 个，谁来找出这 2,048 个位置？DeepSeek Sparse Attention（DSA）先用较小的索引器打分，再让主注意力在选中的位置上计算。索引器的扫描、Top-K 和离散读取都需要时间。
+
+[打开 DSA 交互演示，调整查询、头权重、Top-K、层号和上下文长度](../assets/ai-infra/deepseek-sparse-attention.html)。小图使用教学向量。层号从 0 开始，仅比较各模型的文本主干，不计额外的多 token 预测层。
+
+## 一个查询如何选出位置
+
+在 DeepSeek-V3.2 中，Lightning Indexer 为查询 t 生成 64 个 128 维查询向量和 64 个标量权重。每个可见位置 s 提供一个共享的 128 维索引键。[模型配置](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/config.json)区分了索引头与主注意力头。将缩放因子并入权重后，可以用下面的伪代码表示单个查询的打分过程。
+
+```python
+# Q: [H, d]，K: [L, d] 仅含当前查询可见的位置，w: [H]
+per_head = (Q @ K.T).relu()
+scores = (per_head * w[:, None]).sum(dim=0)
+ids = scores.topk(min(2048, K.shape[0])).indices
+```
+
+先对每个头的点积做 ReLU，再乘可正可负的权重。对头求和后，每个位置只剩一个分数。用演示里的两个头手算一遍，令 `q1 = (1, 1)`、`q2 = (1, −1)`，权重为 0.8 和 0.6。
+
+| 位置 | 索引键 | 两个点积 | ReLU 后加权求和 |
+| --- | --- | --- | ---: |
+| 0 | (1, 2) | 3、−1 | 2.4 |
+| 1 | (1, −2) | −1、3 | 1.8 |
+| 2 | (2, 0) | 2、2 | 2.8 |
+| 3 | (−1, 0) | −1、−1 | 0 |
+
+取 Top-2 得到位置 2 和 0。把第二个权重调成 0，位置 0 就会排到位置 2 前面。正式模型最多选 2,048 个位置，128 个 MLA 主注意力头共用下标，各头再计算自己的注意力分数和 Softmax。索引分数不直接作为对 V 的加权系数。当前查询没有选中的 KV，后面的查询仍然可能用到。
+
+[DeepSeek-V3.2 技术报告 `2.1](https://arxiv.org/html/2512.02556v1#S2.SS1) 描述了训练过程。预热时冻结主模型，将稠密注意力的跨头总和沿位置归一化作为目标，用 KL 散度训练索引器。进入稀疏训练后，在入选位置上对齐，主模型与索引器各自接收对应损失的梯度。具体投影、RoPE、旋转和量化见[模型实现](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/inference/model.py)。
+
+## 先压缩，再选择
+
+[DeepSeek-V4](https://arxiv.org/html/2606.19348v1#S2.SS3) 保留最近 128 个原始位置的滑窗，并按层组合不同的全局分支。在长度 131,072 的最后一个查询上，假设压缩分组都已完整，下表只数全局分支的逻辑条目。
+
+| 分支 | 候选条目 | 进入主注意力的全局条目 |
+| --- | ---: | ---: |
+| V3.2，按原始位置选 | 131,072 | 2,048 |
+| V4-Flash CSA，每 4 个 token 形成一个条目 | 32,768 | 512 |
+| V4-Pro CSA，同样按 4 压缩 | 32,768 | 1,024 |
+| V4 HCA，每 128 个 token 形成一个条目 | 1,024 | 1,024，全部读取 |
+
+CSA 的压缩器可以利用前一组和当前组。以一个通道为例，前一组 4 个值都是 1，门控 logits 为 0，当前组 4 个值都是 5，门控 logits 为 ln 3。对 8 个门控值做 Softmax，两组每项分别得到 1/16 和 3/16，池化结果为 `4 × 1/16 + 20 × 3/16 = 4`。这里每 4 个 token 产出一个条目，参与池化的感受野却可以更宽。各层配置见 [Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/config.json)、[Pro](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/config.json) 和[压缩器实现](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/inference/model.py)。
+
+## 跨层传递的是下标还是 KV
+
+[DeepSeek-V4.1-Flash 的文本配置](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json) 分别列出 `kv_source_layer_ids` 和 `index_source_layer_ids`。沿着演示追踪第 25 层，可以看到两条不同的依赖。
+
+| 层 | 全局 KV 和索引键的来源 | 本层采用的下标 |
+| --- | --- | --- |
+| 20（Full） | 本层生成 | 本层选取，另建候选池 |
+| 24（Reindex） | 第 20 层 | 第 24 层在候选池中重选 |
+| 25（Reuse） | 第 20 层 | 沿用第 24 层的选择 |
+
+每层仍计算自己的主查询和滑窗 KV。第 20 层除选出最多 512 个位置，还按每 8 个位置分块，以块内最高分排序并优先保留最新可见块。至多 2,048 块覆盖至多 16,384 个位置。注意[参考实现](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py)可先计算分数再屏蔽池外项。候选池大小不能直接换算成实际点积次数。
+
+[GLM-5.3 的配置](https://huggingface.co/zai-org/GLM-5.3/blob/main/config.json)给出了另一种组合。78 层主干的前 3 层运行索引器，随后第 3 至 5 层沿用第 2 层的下标，第 6 层重新选择。32 个 128 维索引头最多选 2,048 个原始位置，64 个主注意力头使用这些下标。Shared 层仍读取自己的主 KV。这里的 full 表示执行索引器，主注意力仍然稀疏。参见 [IndexShare 实现](https://github.com/huggingface/transformers/blob/main/src/transformers/models/glm_moe_dsa/modeling_glm_moe_dsa.py)。
+
+## 怎样验证长上下文收益
+
+1. 固定 batch、上下文分布和精度，分别测 Prefill 和 Decode。V3.2 单个查询扫描 L 个索引键，整段因果 Prefill 的索引打分仍随长度呈平方增长。
+2. 拆开索引打分、Top-K、按下标读取 KV、主注意力、跨层复用的时间。确认实际 kernel 是否跳过未选位置，记录离散读取导致的带宽损失。
+3. 分开统计[驻留 KV](../03-inference-systems/kv-cache.md)、索引键、临时缓冲及实际读字节。对相同任务报告质量、TTFT 和 TPOT。上表的逻辑条目数不能直接推出加速比或显存节省比例。
+
+更多背景见 [Attention 机制与计算模式](attention-computation-patterns.md)。
+
+---
+
+# Document: 算子下发与同步
+
+Source: docs/05-kernels-compilers/operator-dispatch-sync.md
+URL: https://amoursec.github.io/aikg/05-kernels-compilers/operator-dispatch-sync/
+domain: kernels-compilers
+status: draft
+owner: maintainers
+license: CC-BY-4.0
+updated: 2026-12-17
+
+# 算子下发与同步
+
+假设 x、y 都在 NPU 上。Python 执行 `z = x + y` 后，CPU 通常可以继续提交下一个算子。若下一行是 `z.sum().item()`，CPU 必须等到设备给出结果。即使只取回一个数，这行代码也可能承担此前一串计算的等待时间。
+
+[逐步查看 CPU、NPU、D2H 和 H2D 时间线](../assets/ai-infra/operator-dispatch-sync.html)。以下讨论普通 eager、异步执行及常规稠密张量。具体任务名称、同步点和内存分配行为需要针对后端与版本验证。
+
+## CPU 能直接知道什么
+
+一个连续的 FP16 张量 `hidden`，形状为 `[8, 128, 4096]`，步幅为 `[524288, 4096, 1]`。主机端可以根据元数据计算出 4,194,304 个元素，占 8 MiB。设备保存实际元素。按 [PyTorch 视图语义](https://docs.pytorch.org/docs/stable/tensor_view.html)，用 Python 整数取 `hidden[3]` 时，只需把视图起始偏移增加 `3 × 524288` 个元素。把这个视图放入列表也只会增加引用，原来的 8 MiB 存储仍会被保留。
+
+| 代码或依赖 | 主机需要知道什么 | 可能看到的执行行为 |
+| --- | --- | --- |
+| `hidden.shape`、`len(bufs)` | 已有的形状或容器长度 | 一般无需读取设备数值 |
+| `z = x + y` | 类型、形状、布局和地址 | 下发 Add，同一流中后续算子可依赖它 |
+| `hidden[ids]`，ids 是一维整数张量 | 输出长度由 ids 的形状决定 | 设备执行索引读取，通常生成新存储 |
+| `hidden[mask]`，mask 为布尔张量 | 有多少项为真 | 动态输出长度可能触发计数、回传和等待 |
+| `if p[leaf] > eta`、`.item()` | 单元素的具体值 | 主机等相关计算完成并取回标量 |
+| `.cpu()`、`.tolist()`、打印数值 | 实际数据 | 可能发生传输、同步或 Python 对象构造 |
+
+D2H 表示从设备向主机传输，H2D 表示从主机向设备传输。主机等待某个标量时，设备可以继续执行已提交的工作。若此线程负责后续下发，队列耗尽后才会在设备侧出现空闲。显式流同步也能引起等待，即使没有传输数据。
+
+## 把选择留在设备端
+
+假设当前只需更新一个索引，`tau`、`leaf_id` 是设备上的同类型标量张量，`leaf` 是已知的 Python 整数。
+
+```python
+# Python 需要比较结果才能选择分支
+if eta < p[leaf]:
+    tau = leaf_id
+
+# 在另一次等价试验中用下面这行替换上面的分支
+tau = torch.where(eta < p[leaf], leaf_id, tau)
+```
+
+三参数 [torch.where](https://docs.pytorch.org/docs/main/generated/torch.where.html) 适合两边可广播、结果形状固定且都能安全求值的场景。它会先求出两边的输入，不能直接替代带副作用或依赖短路的分支。单参数 `torch.where(mask)` 返回非零位置，长度仍取决于 mask。若原任务要求压紧输出，保留原形状的选择操作会改变语义。
+
+## 区分数据搬运和重复创建
+
+每层都执行 `torch.arange(n, device=dev)` 时，设备可以直接生成序列。性能开销可能来自反复分配、初始化和下发。若 n 来自主机元数据且有明确上界，可在初始化阶段创建只读缓冲区。
+
+```python
+idx_buf = torch.arange(max_n, device=dev)
+true_buf = torch.ones(max_n, dtype=torch.bool, device=dev)
+
+# 热路径中，ids 是一维整数张量且 ids.numel() <= max_n
+idx = idx_buf[:n]  # 0 <= n <= max_n
+flags[ids] = true_buf[:ids.numel()]
+```
+
+切片共享存储，若调用方会改写数据或有并发请求，需先保证生命周期和隔离。标量常数可能直接作为算子参数，也可能触发转换、填充或广播。只有在 trace 中确认相应成本后，才值得用常驻缓冲区换取更少的任务。
+
+## 用时间线定位瓶颈
+
+1. 固定输入、预热并在测量窗口边界同步。区分主机提交耗时和设备完成耗时，避免在每层插入同步来计时。
+2. 在 [msprof 时间线](../08-benchmark-capacity/ascend-profiling-msprof.md) 上对齐主机调用、拷贝、流依赖与 kernel。若一次取值很慢，先查它在等哪段上游工作。
+3. 分别试验延后日志取值、批量回传、复用缓冲区。核对输出、峰值显存和 p95 单步时间。若还有连续的短 kernel 和空闲间隙，继续比较[图重放](graph-replay.md)与[算子融合](triton.md)。
+
+---
+
+# Document: 推理图模式与重放档位
+
+Source: docs/05-kernels-compilers/graph-replay.md
+URL: https://amoursec.github.io/aikg/05-kernels-compilers/graph-replay/
+domain: kernels-compilers
+status: draft
+owner: maintainers
+license: CC-BY-4.0
+updated: 2026-12-17
+
+# 推理图模式与重放档位
+
+在 Decode 的时间线上，如果前一个 kernel 已经结束，CPU 却还没提交下一个，设备就会等待。对反复运行的计算序列，运行时可以先捕获任务及依赖，随后一次提交整段。这个过程叫图重放（graph replay）。
+
+[切换 Eager、分段图和整图，查看捕获与重放过程](../assets/ai-infra/graph-replay.html)。演示用 NPU 时间线说明原理，执行策略参考 [vLLM CUDA Graphs 设计](https://docs.vllm.ai/en/latest/design/cuda_graphs/)。具体平台需要核对 runner、注意力后端和支持的图模式。
+
+## 为什么输入值可以变，地址要保持稳定
+
+以固定缓冲区的捕获方式为例，推理服务为 8 个 token 分配静态输入，预热后记录 forward 的任务依赖与指针参数。下次只有 6 个有效 token 时，可以按以下顺序重放。
+
+1. 选择能容纳当前 batch 的捕获规格，以下称为档位。若只有 4 和 8，选择 8。
+2. 把 6 个有效输入写到已绑定的缓冲区，准备 2 个填充位置，同步更新位置、序列长度和 KV 写入元数据。
+3. 提交重放，只采样有效输出。填充项不能污染真实请求的 KV，复用输出缓冲区前要确保旧结果已被消费或复制。
+
+仅把 Python 变量重新绑定到另一个张量，不会更新图里记录的指针。固定地址与缓冲区生命周期见 [PyTorch CUDA Graphs](https://docs.pytorch.org/docs/stable/notes/cuda.html#cuda-graphs)。[TorchInductor](torchinductor.md) 的图编译还涉及算子变换和代码生成，图重放本身不会自动合并中间张量读写。
+
+## Attention 在图内还是图外
+
+序列长度、块表和写入槽位每步都会变。后端若能从固定缓冲区读取这些元数据，就有机会把 Attention 也捕获进图。否则可在此处切开，重放前后两个子图，单独下发 Attention。
+
+| 策略 | 均匀 Decode | Prefill 或混合 batch |
+| --- | --- | --- |
+| `NONE` | Eager | Eager |
+| `PIECEWISE` | 分段图 | 分段图 |
+| `FULL` | 整图 | 整图 |
+| `FULL_DECODE_ONLY` | 整图 | Eager |
+| `FULL_AND_PIECEWISE` | 整图 | 分段图 |
+
+表中假设后端支持相应策略且捕获规格可用。均匀 Decode 要满足实现规定的每请求查询长度。若投机长度不同，光看请求都处在生成阶段并不能判断是否匹配。后端能力不足时可能降级，运行时没有匹配图时也可能回退 Eager。
+
+## 从本轮输入推导档位
+
+**均匀验证。** 假设 [投机解码](../03-inference-systems/speculative-decoding.md) 每请求有 K 个候选，目标模型还要处理最后一个已确认 token。R 条请求的验证输入为 `R × (K + 1)`。K 为 1、最多 4 条请求时，可以测试 `[2, 4, 6, 8]`。3 条请求命中档位 6。若只有 8，需在支持占位请求的实现里补齐剩余 2 个位置。自回归草稿模型单步可能只处理 R 个 token，需按自己的输入另选档位。
+
+**混合 batch。** 接着看[连续批处理中的预算例子](../03-inference-systems/batching.md)。三条请求分别处理 28、3、1 个 token，合计 32。按 token 总数选子图时可用 32 档。若整图还绑定 4 条请求的元数据，就需补齐一行请求信息。若同一实现只有 36 档，还要另补 4 个 token。补齐后的 36 个位置里只有 32 个有效输入，调度器不能用剩下的 4 个位置额外接纳工作。
+
+## 多少档位合适
+
+先从真实 trace 统计每轮的有效 token 数、请求数、查询长度分布与实际执行模式。比较 Eager、少量高频档位和更密档位时，保持模型、精度、并发和到达过程一致。
+
+| 观察结果 | 下一步检查 |
+| --- | --- |
+| 图命中率低 | 区分形状不匹配、后端降级和未捕获的路径 |
+| 命中率高但 TPOT 变化小 | 看填充比例、图外采样、[主机同步](operator-dispatch-sync.md)和设备执行占比 |
+| 初始化变慢或 KV 容量下降 | 比较捕获时间、静态缓冲、workspace、流资源和峰值显存 |
+| 大量中间读写仍然存在 | 另测[算子融合](triton.md)，核对逻辑流量及实际带宽 |
+
+用 `Σ有效 token / Σ实际执行位置` 记录填充效率，同时报告 TTFT、TPOT、吞吐和回退频率。验证整图与 Eager 的有效输出、KV 更新和停止条件一致，特别覆盖档位边界及短请求退出后的下一轮。
+
+---
+
 # Document: Triton Kernel 编程
 
 Source: docs/05-kernels-compilers/triton.md
@@ -47046,7 +47354,7 @@ domain: triton
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-06-25
+updated: 2026-12-17
 
 # Triton Kernel 编程
 
@@ -47667,6 +47975,38 @@ hidden=8192 -> BLOCK_SIZE=8192 或分块实现
 - accumulator dtype 是否合理。
 - 数值误差是否可接受。
 - 是否真的减少 HBM traffic。
+
+## 逐元素融合与投机验证的 Triton Kernel 算例
+
+[对照 Torch 算子、Triton 和 Ascend C 的执行过程](../assets/ai-infra/operator-fusion.html)。先看 `y = ReLU((x + b) * s)`。令 `x = [−2, 1]`、`b = [1, 2]`、标量 `s = 2`，中间结果依次为 `[−1, 3]`、`[−2, 6]`，最终得到 `[0, 6]`。
+
+假设 x、b 等长，标量通过参数传入，每一步都单独写回中间张量，且没有其他消费者。
+
+| 执行方式 | kernel 数 | 整张量读 | 整张量写 |
+| --- | ---: | --- | --- |
+| 依次计算 u、v、y | 3 | x、b、u、v | u、v、y |
+| 融合后直接写 y | 1 | x、b | y |
+
+对 N 个元素、每元素 D 字节，逻辑流量从 `7ND` 降为 `3ND`。缓存命中、广播和寄存器溢出会改变实际 HBM 流量。[图重放](graph-replay.md)可以一次提交原来的三个 kernel，但要去掉 u、v 的读写，还需要融合或其他数据复用优化。
+
+### 在设备端寻找首个不匹配的 token ID
+
+在[投机解码](../03-inference-systems/speculative-decoding.md)的贪心验证里，分步实现可以先比较所有候选，构造掩码，再归约得到首个不匹配位置。若第二个位置已不匹配，后续位置的预测就不会被提交。下面是按请求分配 program 的算法伪代码，输入已包含目标模型各位置的 top-1。
+
+```text
+r = program_id(0)
+for i in range(draft_len[r]):
+    out[r, i] = target_top1[r, i]
+    if draft[r, i] != target_top1[r, i]:
+        output_len[r] = i + 1
+        return
+out[r, draft_len[r]] = bonus[r]
+output_len[r] = draft_len[r] + 1
+```
+
+每行预留 `K + 1` 个槽位，只消费有效长度。提前退出能减少比较，但串行扫描也可能损失并行度。用不同的 K、请求数和首个拒绝位置，分别比较短循环和并行归约，验证空草稿、首位拒绝、全部命中及尾部填充。随机采样还要计算接受概率和修正分布。
+
+在昇腾上，逐元素比较与归约常用 Vector，矩阵乘主要使用 Cube。融合注意力可用 Cube 分块计算 QKᵀ 和权重乘 V，配合 Vector 更新掩码、行最大值与归一化统计。先在时间线上确认瓶颈，再决定是否需要用 [Ascend C](ascendc-operator-development.md) 调整片上缓冲和流水。
 
 ## Fused Softmax：为什么 fusion 有用
 

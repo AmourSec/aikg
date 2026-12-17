@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>推理性能指标</title>
+<style>
+:root {
+  --surface-1:      #fcfcfb;
+  --surface-2:      #f9f9f7;
+  --text-primary:   #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted:     #898781;
+  --gridline:       #e1e0d9;
+  --baseline:       #c3c2b7;
+  --border:         rgba(11,11,11,0.10);
+
+  --blue:           #2a78d6;
+  --blue-100:       #cde2fb;
+  --blue-300:       #6da7ec;
+  --blue-600:       #184f95;
+
+  --aqua:           #1baf7a;
+  --aqua-100:       #c1efe0;
+  --aqua-600:       #11704e;
+
+  --violet:         #4a3aa7;
+  --violet-100:     #e7e5f6;
+
+  --yellow:         #eda100;
+  --yellow-100:     #fef2cd;
+  --yellow-600:     #8a5d00;
+
+  --radius: 8px;
+  --radius-sm: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-1:      #1a1a19;
+    --surface-2:      #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+
+    --blue:           #3987e5;
+    --blue-100:       #1a3152;
+    --blue-300:       #2a78d6;
+    --blue-600:       #9ec5f4;
+
+    --aqua:           #199e70;
+    --aqua-100:       #1a3a2e;
+    --aqua-600:       #6fd9b2;
+
+    --violet:         #9085e9;
+    --violet-100:     #25223d;
+
+    --yellow:         #c98500;
+    --yellow-100:     #3d2e14;
+    --yellow-600:     #f5c75a;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-size: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.container { max-width: 960px; width: 100%; }
+
+.header { text-align: center; margin-bottom: 32px; }
+.header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.step-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.step-btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.step-btn:hover { border-color: var(--blue); color: var(--blue); }
+.step-btn.active {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+
+.card {
+  background: var(--surface-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 32px 28px;
+  margin-bottom: 24px;
+}
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.ask {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.75;
+  margin: 28px 0 10px;
+}
+
+ol.points {
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.75;
+}
+ol.points li { margin-bottom: 8px; }
+ol.points li:last-child { margin-bottom: 0; }
+ol.points strong { color: var(--text-primary); font-weight: 650; }
+
+.fig {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px 16px 14px;
+  margin-bottom: 14px;
+}
+.fig-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.fig-note {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin-top: 12px;
+}
+
+.scroll { overflow-x: auto; }
+
+pre.code {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-x: auto;
+}
+pre.code .cm { color: var(--text-muted); }
+
+.legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.swatch.draft { background: var(--violet-100); border: 1.5px solid var(--violet); }
+.swatch.verify { background: var(--aqua-100); border: 1.5px solid var(--aqua); }
+.swatch.chunk { background: var(--yellow-100); border: 1.5px solid var(--yellow); }
+
+.tl-svg {
+  display: block;
+  width: 100%;
+  min-width: 680px;
+  height: auto;
+  font-family: inherit;
+}
+.tl-svg text { font-size: 13px; text-anchor: middle; fill: var(--text-primary); }
+.tl-svg .blk { stroke-width: 1.5; }
+.tl-svg .blk-t { font-weight: 650; }
+.tl-svg .queue { fill: var(--gridline); stroke: var(--baseline); }
+.tl-svg .queue-t { fill: var(--text-muted); }
+.tl-svg .pre { fill: var(--blue-100); stroke: var(--blue-300); }
+.tl-svg .pre-t { fill: var(--blue-600); }
+.tl-svg .draft { fill: var(--violet-100); stroke: var(--violet); }
+.tl-svg .draft-t { fill: var(--violet); font-size: 13px; }
+.tl-svg .verify { fill: var(--aqua-100); stroke: var(--aqua); }
+.tl-svg .verify-t { fill: var(--aqua-600); }
+.tl-svg .chunk { fill: var(--yellow-100); stroke: var(--yellow); stroke-width: 1.5; }
+.tl-svg .chunk-t { fill: var(--yellow-600); font-size: 13px; font-weight: 700; }
+.tl-svg .brk { fill: none; stroke: var(--text-muted); stroke-width: 1.2; }
+.tl-svg .brk-t { fill: var(--text-muted); font-size: 13px; font-weight: 650; }
+.tl-svg .axis { stroke: var(--baseline); stroke-width: 1.5; }
+.tl-svg .tick-t {
+  fill: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--surface-2);
+  stroke-width: 5px;
+}
+.tl-svg .guide { stroke: var(--baseline); stroke-width: 1; stroke-dasharray: 3 4; }
+.tl-svg .dim { fill: none; stroke: var(--text-secondary); stroke-width: 1.5; }
+.tl-svg .dim-t {
+  fill: var(--text-secondary);
+  paint-order: stroke;
+  stroke: var(--surface-2);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.tl-svg .dim-t .k { fill: var(--text-primary); font-weight: 700; }
+
+.table-wrap { overflow-x: auto; margin: 4px 0 14px; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th, td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.65;
+}
+th { color: var(--text-muted); font-weight: 600; font-size: 14px; }
+td { color: var(--text-secondary); }
+table.plain td:first-child {
+  color: var(--text-primary);
+  font-weight: 650;
+  white-space: nowrap;
+}
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.article-link {display:inline-block; font-size:14px; margin-bottom:16px; color:var(--blue-600); text-decoration:underline;}
+.container { min-width:0; }
+@media (max-width:600px) {
+  body {padding:12px;}
+  .card {padding:12px;}
+  .step-controls {flex-wrap:wrap;}
+  .panel, .sub-panel, .compare-case {min-width:0; overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <a class="article-link" href="../../03-inference-systems/metrics/">← 返回知识库正文</a>
+  <header class="header">
+    <h1>推理性能指标</h1>
+  </header>
+
+  <div class="step-controls">
+    <button type="button" class="step-btn active" onclick="showStep(0)">① 性能指标</button>
+  </div>
+
+  <div class="card">
+    <div class="panel active" data-step="0">
+      <div class="fig">
+        <div class="fig-title">请求 A：输入 1000 个 token，输出 6 个 token，每步提出 3 个 draft token</div>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch draft"></i>draft：草稿模型提出 3 个 draft token</span>
+          <span class="legend-item"><i class="swatch verify"></i>verify：目标模型校验</span>
+          <span class="legend-item"><i class="swatch chunk"></i>chunk：一次返回给客户端的输出</span>
+        </div>
+        <div class="scroll">
+          <svg class="tl-svg" viewBox="0 0 760 292" role="img" aria-label="请求 A 的时间线">
+            <line class="guide" x1="40"  y1="84" x2="40"  y2="280"/>
+            <line class="guide" x1="300" y1="84" x2="300" y2="280"/>
+            <line class="guide" x1="500" y1="84" x2="500" y2="280"/>
+            <line class="guide" x1="700" y1="84" x2="700" y2="280"/>
+
+            <path class="brk" d="M301 32 V26 H498 V32"/>
+            <text class="brk-t" x="400" y="19">step 1</text>
+            <path class="brk" d="M502 32 V26 H699 V32"/>
+            <text class="brk-t" x="600" y="19">step 2</text>
+
+            <rect class="blk queue"  x="41"  y="40" width="68"  height="40" rx="6"/>
+            <rect class="blk pre"    x="111" y="40" width="188" height="40" rx="6"/>
+            <rect class="blk draft"  x="301" y="40" width="48"  height="40" rx="6"/>
+            <rect class="blk verify" x="351" y="40" width="148" height="40" rx="6"/>
+            <rect class="blk draft"  x="501" y="40" width="48"  height="40" rx="6"/>
+            <rect class="blk verify" x="551" y="40" width="148" height="40" rx="6"/>
+            <text class="blk-t queue-t"  x="75"  y="64">排队</text>
+            <text class="blk-t pre-t"    x="205" y="64">prefill</text>
+            <text class="blk-t draft-t"  x="325" y="64">draft</text>
+            <text class="blk-t verify-t" x="425" y="64">verify</text>
+            <text class="blk-t draft-t"  x="525" y="64">draft</text>
+            <text class="blk-t verify-t" x="625" y="64">verify</text>
+
+            <rect class="chunk" x="284" y="94" width="32" height="22" rx="4"/>
+            <text class="chunk-t" x="300" y="109">t1</text>
+            <rect class="chunk" x="464" y="94" width="72" height="22" rx="4"/>
+            <text class="chunk-t" x="500" y="109">t2 t3 t4</text>
+            <rect class="chunk" x="674" y="94" width="52" height="22" rx="4"/>
+            <text class="chunk-t" x="700" y="109">t5 t6</text>
+
+            <line class="axis" x1="40" y1="134" x2="700" y2="134"/>
+            <path class="axis" d="M40 134 V139 M110 134 V139 M300 134 V139 M500 134 V139 M700 134 V139"/>
+            <text class="tick-t" x="40"  y="154">0</text>
+            <text class="tick-t" x="110" y="154">50</text>
+            <text class="tick-t" x="300" y="154">210</text>
+            <text class="tick-t" x="500" y="154">260</text>
+            <text class="tick-t" x="700" y="154">310 ms</text>
+
+            <path class="dim" d="M40 186 V196 M40 191 H300 M300 186 V196 M300 191 H500 M500 186 V196 M500 191 H700 M700 186 V196"/>
+            <text class="dim-t" x="170" y="183"><tspan class="k">TTFT</tspan> 210 ms</text>
+            <text class="dim-t" x="400" y="183"><tspan class="k">ITL</tspan> 50 ms</text>
+            <text class="dim-t" x="600" y="183"><tspan class="k">ITL</tspan> 50 ms</text>
+
+            <path class="dim" d="M300 228 V238 M300 233 H700 M700 228 V238"/>
+            <text class="dim-t" x="500" y="225"><tspan class="k">TPOT</tspan> (310 − 210) / 5 = 20 ms</text>
+
+            <path class="dim" d="M40 270 V280 M40 275 H700 M700 270 V280"/>
+            <text class="dim-t" x="370" y="267"><tspan class="k">E2EL</tspan> 310 ms</text>
+          </svg>
+        </div>
+        <p class="fig-note">客户端在 0 ms 发出请求，排队 50 ms 后进入 prefill，210 ms 时收到 t1。之后每一步先 draft 10 ms，再 verify 40 ms，本步输出的 token 作为一个 chunk 返回。时间轴未按比例绘制。</p>
+      </div>
+
+      <p class="ask">延迟指标</p>
+      <ol class="points">
+        <li><strong>TTFT</strong>（Time To First Token，首 token 延迟）：从发出请求到收到第一个 token 的时间，包含排队与 prefill。请求 A 为 50 + 160 = 210 ms。</li>
+        <li><strong>E2EL</strong>（End-to-End Latency，端到端延迟）：从发出请求到收到最后一个 token 的时间。请求 A 为 310 ms。</li>
+        <li><strong>TPOT</strong>（Time Per Output Token，每输出 token 时间）：单条请求（而非整个 batch）在首 token 之后平均每个 token 的耗时，等于 (E2EL − TTFT) / (输出 token 数 − 1)，输出仅一个 token 时无定义。请求 A 为 (310 − 210) / 5 = 20 ms。</li>
+        <li><strong>ITL</strong>（本例按非空 chunk 统计）：相邻两次收到内容的间隔。按单个 token 记录时，同一 chunk 内的到达间隔可记为 0。请求 A 为 50 ms，是 TPOT 的 2.5 倍，因为首包之后每个 chunk 平均包含 2.5 个 token。</li>
+      </ol>
+
+      <p class="ask">吞吐指标</p>
+      <ol class="points">
+        <li>吞吐的分母是整次压测的时长。示例压测共 100 条请求，每条输入 1000 个 token、输出 200 个 token，并发数为 16，耗时 25 s。</li>
+      </ol>
+      <div class="table-wrap">
+        <table class="plain">
+          <thead>
+            <tr><th>指标</th><th>计算方式</th><th>本例</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Output throughput</td><td>输出 token 总数 / 压测时长</td><td class="num">100 × 200 / 25 = 800 tok/s</td></tr>
+            <tr><td>Input throughput</td><td>输入 token 总数 / 压测时长</td><td class="num">100 × 1000 / 25 = 4000 tok/s</td></tr>
+            <tr><td>Total throughput</td><td>(输入 token 总数 + 输出 token 总数) / 压测时长</td><td class="num">4000 + 800 = 4800 tok/s</td></tr>
+            <tr><td>Request throughput</td><td>完成的请求数 / 压测时长</td><td class="num">100 / 25 = 4 req/s</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="ask">延迟与吞吐的关系</p>
+      <ol class="points">
+        <li>以下为独立的稳态 Decode 估算，假设所有请求同步推进且每步返回一包。时间单位为 ms。<code>batch_size</code> 为持续参与的请求数，<code>n</code> 为平均每步输出的 token 数（请求 A 为 2.5）。</li>
+      </ol>
+      <div class="table-wrap">
+        <table class="plain">
+          <thead>
+            <tr><th>求</th><th>换算公式</th><th>本例</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>TPOT</td><td>ITL / n</td><td class="num">50 / 2.5 = 20 ms</td></tr>
+            <tr><td>Output throughput</td><td>1000 / TPOT × batch_size</td><td class="num">1000 / 20 × 16 = 800 tok/s</td></tr>
+            <tr><td>E2EL</td><td>TTFT + TPOT × (输出长度 − 1)<br>≈ TTFT + TPOT × 输出长度</td><td class="num">210 + 20 × 199 ≈ 4.2 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="fig">
+        <div class="fig-title">并发数对延迟与吞吐的影响（示意数值，每步 3 个 draft token，n = 2.5）</div>
+        <div class="table-wrap">
+          <table class="plain">
+            <thead>
+              <tr><th>并发数</th><th>单步耗时 / ITL</th><th>TPOT</th><th>单条请求输出速度</th><th>Output throughput</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>16</td><td class="num">50 ms</td><td class="num">20 ms</td><td class="num">50 tok/s</td><td class="num">800 tok/s</td></tr>
+              <tr><td>64</td><td class="num">160 ms</td><td class="num">64 ms</td><td class="num">15.6 tok/s</td><td class="num">1000 tok/s</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="fig-note">每条请求每步校验 4 个位置。并发数从 16 增至 64 后，每步校验的 token 从 64 个增至 256 个。示例中的吞吐只提高 25%，TPOT 增至 3.2 倍。</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function showStep(step) {
+  document.querySelectorAll(".panel").forEach((panel, i) => {
+    panel.classList.toggle("active", i === step);
+  });
+  document.querySelectorAll(".step-controls .step-btn").forEach((btn, i) => {
+    btn.classList.toggle("active", i === step);
+  });
+}
+
+showStep(0);
+</script>
+</body>
+</html>
