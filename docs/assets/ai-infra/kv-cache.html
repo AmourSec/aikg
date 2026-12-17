@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KV Cache</title>
+<style>
+:root {
+  --surface-1:      #fcfcfb;
+  --surface-2:      #f9f9f7;
+  --text-primary:   #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted:     #898781;
+  --gridline:       #e1e0d9;
+  --baseline:       #c3c2b7;
+  --border:         rgba(11,11,11,0.10);
+
+  --blue:           #2a78d6;
+  --blue-100:       #cde2fb;
+  --blue-200:       #9ec5f4;
+  --blue-300:       #6da7ec;
+  --blue-500:       #2a78d6;
+  --blue-600:       #184f95;
+
+  --aqua:           #1baf7a;
+  --aqua-100:       #c1efe0;
+
+  --violet:         #4a3aa7;
+  --violet-100:     #e7e5f6;
+
+  --yellow:         #eda100;
+  --yellow-100:     #fef2cd;
+
+  --good:           #0ca30c;
+  --good-bg:        #d4f0d4;
+  --critical:       #d03b3b;
+  --critical-bg:    #fad9d9;
+
+  --radius: 8px;
+  --radius-sm: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-1:      #1a1a19;
+    --surface-2:      #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+
+    --blue:           #3987e5;
+    --blue-100:       #1a3152;
+    --blue-200:       #1e3e64;
+    --blue-300:       #2a78d6;
+    --blue-500:       #6da7ec;
+    --blue-600:       #9ec5f4;
+
+    --aqua:           #199e70;
+    --aqua-100:       #1a3a2e;
+
+    --violet:         #9085e9;
+    --violet-100:     #25223d;
+
+    --yellow:         #c98500;
+    --yellow-100:     #3d2e14;
+
+    --good:           #0ca30c;
+    --good-bg:        #1a3018;
+    --critical:       #e66767;
+    --critical-bg:    #3d1a1a;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-size: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.container { max-width: 960px; width: 100%; }
+
+.header { text-align: center; margin-bottom: 32px; }
+.header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.header p {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
+.step-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.step-btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.step-btn:hover { border-color: var(--blue); color: var(--blue); }
+.step-btn.active {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+
+.card {
+  background: var(--surface-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 32px 28px;
+  margin-bottom: 24px;
+}
+.step-description { font-size: 16px; font-weight: 700; margin-bottom: 4px; line-height: 1.6; }
+.step-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+  line-height: 1.6;
+}
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+p.lead {
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+p.lead strong { color: var(--text-primary); font-weight: 650; }
+
+.ask {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.75;
+  margin-bottom: 10px;
+}
+
+ol.points {
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.75;
+}
+ol.points li { margin-bottom: 8px; }
+ol.points li:last-child { margin-bottom: 0; }
+ol.points strong { color: var(--text-primary); font-weight: 650; }
+
+.fig {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px 16px 14px;
+  margin-bottom: 14px;
+}
+.fig-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.fig-note {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin-top: 12px;
+}
+.fig-note strong { color: var(--text-primary); font-weight: 650; }
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+@media (max-width: 760px) {
+  .pair { grid-template-columns: 1fr; }
+}
+
+.scroll { overflow-x: auto; }
+
+.seq {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  min-width: max-content;
+}
+.seq:last-child { margin-bottom: 0; }
+.seq-label {
+  width: 96px;
+  flex: 0 0 96px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.cell {
+  width: 40px;
+  height: 32px;
+  flex: 0 0 40px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cell.a {
+  background: var(--blue-100);
+  color: var(--blue-600);
+  border: 1.5px solid var(--blue-300);
+}
+.cell.b {
+  background: var(--aqua-100);
+  color: var(--aqua);
+  border: 1.5px solid var(--aqua);
+}
+.cell.hole {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1.5px dashed var(--baseline);
+  font-weight: 600;
+}
+.cell.free {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1.5px solid var(--gridline);
+  font-weight: 650;
+}
+.cell.g0 {
+  background: var(--blue-100);
+  color: var(--blue-600);
+  border: 1.5px solid var(--blue-300);
+}
+.cell.g1 {
+  background: var(--violet-100);
+  color: var(--violet);
+  border: 1.5px solid var(--violet);
+}
+.cell.g2 {
+  background: var(--yellow-100);
+  color: var(--yellow);
+  border: 1.5px solid var(--yellow);
+}
+.cell.x {
+  background: var(--yellow-100);
+  color: var(--yellow);
+  border: 1.5px dashed var(--yellow);
+}
+.cell.win {
+  background: var(--violet-100);
+  color: var(--violet);
+  border: 1.5px solid var(--violet);
+}
+.cell.k {
+  background: var(--blue-100);
+  color: var(--blue-600);
+  border: 1.5px solid var(--blue-300);
+}
+.cell.v {
+  background: var(--aqua-100);
+  color: var(--aqua);
+  border: 1.5px solid var(--aqua);
+}
+.cell.other {
+  background: var(--gridline);
+  color: var(--text-muted);
+  border: 1.5px solid var(--gridline);
+}
+.cell.w { width: 56px; flex: 0 0 56px; }
+.cell.wide { width: auto; flex: 0 0 auto; padding: 0 10px; }
+.cell.head {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  font-weight: 650;
+}
+.kv-layer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  min-width: max-content;
+}
+.kv-layer:last-child { margin-bottom: 0; }
+pre.code {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-x: auto;
+}
+pre.code .cm { color: var(--text-muted); }
+.kv-group {
+  border: 1.5px dashed var(--blue-300);
+  border-radius: var(--radius);
+  padding: 10px 12px 12px;
+  margin-bottom: 12px;
+  min-width: max-content;
+}
+.kv-group:last-child { margin-bottom: 0; }
+.kv-group.g1 { border-color: var(--violet); }
+.kv-group-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue-600);
+  margin-bottom: 8px;
+}
+.kv-group.g1 .kv-group-label { color: var(--violet); }
+.kv-rows { display: flex; flex-direction: column; gap: 4px; }
+.kv-slot-row { margin-bottom: 2px; }
+.kv-rows .cell { width: 56px; flex: 0 0 56px; white-space: nowrap; }
+.kv-slot-row .cell { height: 24px; }
+.kv-spacer { width: 64px; flex: 0 0 64px; }
+.cell.slot {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.kv-rows .seq { margin-bottom: 0; }
+.seq-label.short { width: 28px; flex: 0 0 28px; white-space: nowrap; }
+.seq .arrow {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 650;
+  padding: 0 2px;
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.swatch.a { background: var(--blue-100); border: 1.5px solid var(--blue-300); }
+.swatch.b { background: var(--aqua-100); border: 1.5px solid var(--aqua); }
+.swatch.hole { border: 1.5px dashed var(--baseline); }
+.swatch.g0 { background: var(--blue-100); border: 1.5px solid var(--blue-300); }
+.swatch.g1 { background: var(--violet-100); border: 1.5px solid var(--violet); }
+.swatch.g2 { background: var(--yellow-100); border: 1.5px solid var(--yellow); }
+.swatch.x { background: var(--yellow-100); border: 1.5px dashed var(--yellow); }
+.swatch.other { background: var(--gridline); border: 1.5px solid var(--gridline); }
+.swatch.free { border: 1.5px solid var(--gridline); }
+
+.arrow-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 8px 102px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.kv-stack { display: flex; flex-direction: column; gap: 6px; }
+
+.table-wrap { overflow-x: auto; margin: 4px 0 14px; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th, td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.65;
+}
+th { color: var(--text-muted); font-weight: 600; font-size: 14px; }
+td { color: var(--text-secondary); }
+table.plain td:first-child {
+  color: var(--text-primary);
+  font-weight: 650;
+  width: 88px;
+}
+
+.layer-stack { display: flex; flex-direction: column; gap: 8px; }
+.layer-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: max-content;
+}
+.layer-name {
+  width: 36px;
+  flex: 0 0 36px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.layer-kv {
+  width: 108px;
+  flex: 0 0 108px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.pattern {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.repeat {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 10px 8px;
+}
+.repeat-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+.repeat-layers { display: flex; gap: 6px; }
+.chip {
+  width: 64px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.chip small {
+  font-size: 13px;
+  font-weight: 650;
+  opacity: 0.85;
+}
+.chip.g0 { background: var(--blue-100); color: var(--blue-600); border: 1.5px solid var(--blue-300); }
+.chip.g1 { background: var(--violet-100); color: var(--violet); border: 1.5px solid var(--violet); }
+.chip.g2 { background: var(--yellow-100); color: var(--yellow); border: 1.5px solid var(--yellow); }
+
+.group-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+@media (max-width: 720px) {
+  .group-list { grid-template-columns: 1fr; }
+}
+.group-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+.group-card h3 {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.group-card p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.group-card.g0 h3 { color: var(--blue-600); }
+.group-card.g1 h3 { color: var(--violet); }
+.group-card.g2 h3 { color: var(--yellow); }
+
+.sum {
+  display: flex;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin: 8px 0 4px;
+  min-width: 280px;
+}
+.sum span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.sum .g0 { flex: 3; background: var(--blue); }
+.sum .g1 { flex: 2; background: var(--violet); }
+.sum .g2 { flex: 2; background: var(--yellow); color: #1a1a19; }
+@media (prefers-color-scheme: dark) {
+  .sum .g2 { color: #fff; }
+}
+
+.callout {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin-top: 8px;
+}
+.callout h3 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.callout p, .aside p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.callout + .callout { margin-top: 10px; }
+
+.aside {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.aside h3 {
+  font-size: 14px;
+  color: var(--text-muted);
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+
+.article-link {display:inline-block; font-size:14px; margin-bottom:16px; color:var(--blue-600); text-decoration:underline;}
+.container { min-width:0; }
+@media (max-width:600px) {
+  body {padding:12px;}
+  .card {padding:12px;}
+  .step-controls {flex-wrap:wrap;}
+  .panel, .sub-panel, .compare-case {min-width:0; overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <a class="article-link" href="../../03-inference-systems/kv-cache/">← 返回知识库正文</a>
+  <header class="header">
+    <h1>KV Cache</h1>
+  </header>
+
+  <div class="step-controls">
+    <button type="button" class="step-btn active" onclick="showStep(0)">① KV cache</button>
+    <button type="button" class="step-btn" onclick="showStep(1)">② block</button>
+    <button type="button" class="step-btn" onclick="showStep(2)">③ block table</button>
+    <button type="button" class="step-btn" onclick="showStep(3)">④ slot mapping</button>
+    <button type="button" class="step-btn" onclick="showStep(4)">⑤ cache组</button>
+    <button type="button" class="step-btn" onclick="showStep(5)">⑥ 完整示例</button>
+    <button type="button" class="step-btn" onclick="showStep(6)">⑦ 其他问题</button>
+  </div>
+
+  <div class="card">
+    <div id="stepDescription" class="step-description"></div>
+    <div id="stepSubtitle" class="step-subtitle"></div>
+
+    <div class="panel active" data-step="0">
+      <p class="ask">为什么需要 KV cache</p>
+      <ol class="points">
+        <li>在普通全注意力中，生成每个新 token 时，该层注意力都要用到全部历史 token 的 K 和 V。</li>
+        <li>若不缓存，每一步都会重算整段历史的 K、V，计算量随序列变长而增大。</li>
+        <li>KV cache 按层保存已算出的 K、V；本步新 token 的结果写入本层，供后续步直接读取。</li>
+      </ol>
+      <div class="fig">
+        <div class="fig-title">一层中，t0–t9 已保存 K 和 V</div>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch a"></i>已在 KV cache</span>
+          <span class="legend-item"><i class="swatch g2"></i>本步写入</span>
+        </div>
+        <div class="scroll">
+          <div class="kv-stack">
+            <div class="seq">
+              <span class="seq-label">token</span>
+              <span class="cell a">t0</span><span class="cell a">t1</span><span class="cell a">t2</span><span class="cell a">t3</span><span class="cell a">t4</span>
+              <span class="cell a">t5</span><span class="cell a">t6</span><span class="cell a">t7</span><span class="cell a">t8</span><span class="cell a">t9</span>
+              <span class="cell g2">t10</span>
+            </div>
+            <div class="seq">
+              <span class="seq-label">K</span>
+              <span class="cell k">t0</span><span class="cell k">t1</span><span class="cell k">t2</span><span class="cell k">t3</span><span class="cell k">t4</span>
+              <span class="cell k">t5</span><span class="cell k">t6</span><span class="cell k">t7</span><span class="cell k">t8</span><span class="cell k">t9</span>
+              <span class="cell g2">t10</span>
+            </div>
+            <div class="seq">
+              <span class="seq-label">V</span>
+              <span class="cell v">t0</span><span class="cell v">t1</span><span class="cell v">t2</span><span class="cell v">t3</span><span class="cell v">t4</span>
+              <span class="cell v">t5</span><span class="cell v">t6</span><span class="cell v">t7</span><span class="cell v">t8</span><span class="cell v">t9</span>
+              <span class="cell g2">t10</span>
+            </div>
+          </div>
+        </div>
+        <p class="fig-note">本步计算 t10：从 cache 读取 t0–t9 的 K、V，并将 t10 的 K、V 写入本层。</p>
+      </div>
+    </div>
+
+    <div class="panel" data-step="1">
+      <p class="ask">为什么需要 block 管理</p>
+      <ol class="points">
+        <li>按最大长度给每条请求预留一整段时，短请求会占用大量尚未使用的位置。</li>
+        <li>若分配器要求存储连续，短请求退出后留下的空洞可能无法容纳下一条长请求。浪费比例取决于分配策略和长度分布。</li>
+        <li>把空间分成等长的 block，按需分配，物理位置可不连续。图中假设没有预分配，只有尾块未填满。启用前缀复用后，多条请求还可以共享只读块。</li>
+      </ol>
+
+      <div class="fig">
+        <div class="fig-title">10 个 token 需要 3 个 block</div>
+        <div class="scroll">
+          <div class="kv-stack">
+            <div class="seq">
+              <span class="seq-label">块 0</span>
+              <span class="cell a">t0</span><span class="cell a">t1</span><span class="cell a">t2</span><span class="cell a">t3</span>
+            </div>
+            <div class="seq">
+              <span class="seq-label">块 1</span>
+              <span class="cell a">t4</span><span class="cell a">t5</span><span class="cell a">t6</span><span class="cell a">t7</span>
+            </div>
+            <div class="seq">
+              <span class="seq-label">块 2</span>
+              <span class="cell a">t8</span><span class="cell a">t9</span><span class="cell hole">空</span><span class="cell hole">空</span>
+            </div>
+          </div>
+        </div>
+        <p class="fig-note">10 个 token 按每块 4 个 token 划分，共需 3 个 block。块 2 仅写入 t8、t9，其余 2 个位置尚未使用，该 block 仍由本请求占用。写入 t10 时，使用块 2 中的空闲位置。请求结束后，上述 3 个 block 一并归还。</p>
+      </div>
+
+      <p class="ask">怎样选择 block_size</p>
+      <p class="lead">此处取 4 便于画图。实际可用大小取决于模型、注意力后端和版本。小块可减少尾部浪费，大块能缩短块表，应同时测量显存利用率与吞吐。</p>
+    </div>
+
+    <div class="panel" data-step="2">
+      <p class="ask">什么是逻辑 block</p>
+      <ol class="points">
+        <li>每条请求的 block 从 0 开始编号。</li>
+      </ol>
+      <p class="ask">什么是物理编号</p>
+      <ol class="points">
+        <li>本例在同一存储池中分配等长的物理块。</li>
+        <li>物理编号是池中每一块存储的固定编号，物理编号是唯一的。</li>
+        <li>本图未启用前缀复用，每个已分配块由一条请求独占。请求结束后可以回收复用。</li>
+        <li>一条请求的多个逻辑 block 可以对应不相邻的物理编号。block table 记录这一对应关系。</li>
+      </ol>
+
+      <div class="fig">
+        <div class="fig-title">池中共有 12 个物理 block，编号为 0 至 11</div>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch a"></i>请求 A</span>
+          <span class="legend-item"><i class="swatch b"></i>请求 B</span>
+          <span class="legend-item"><i class="swatch hole"></i>空闲</span>
+        </div>
+        <div class="scroll">
+          <div class="seq">
+            <span class="seq-label">占用中</span>
+            <span class="cell free">0</span><span class="cell free">1</span><span class="cell a">2</span><span class="cell b">3</span>
+            <span class="cell free">4</span><span class="cell free">5</span><span class="cell free">6</span><span class="cell a">7</span>
+            <span class="cell b">8</span><span class="cell free">9</span><span class="cell free">10</span><span class="cell a">11</span>
+          </div>
+          <div class="arrow-row">请求 A 结束后，物理编号 7、2、11 变为空闲。请求 B 仍占用 3 与 8</div>
+          <div class="seq">
+            <span class="seq-label">A 归还后</span>
+            <span class="cell free">0</span><span class="cell free">1</span><span class="cell free">2</span><span class="cell b">3</span>
+            <span class="cell free">4</span><span class="cell free">5</span><span class="cell free">6</span><span class="cell free">7</span>
+            <span class="cell b">8</span><span class="cell free">9</span><span class="cell free">10</span><span class="cell free">11</span>
+          </div>
+        </div>
+        <p class="fig-note">物理编号 7、2、11 归还后相互独立，后续请求可以分别获得这些 block。</p>
+      </div>
+
+      <div class="pair">
+        <div class="fig">
+          <div class="fig-title">请求 A 的 block table</div>
+          <p class="fig-note" style="margin-top:0;margin-bottom:10px">请求 A 包含 10 个 token，对应 3 个逻辑 block。</p>
+          <div class="table-wrap">
+            <table class="plain">
+              <thead>
+                <tr><th>逻辑 block</th><th>token</th><th>物理编号</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>0</td><td>t0–t3</td><td>7</td></tr>
+                <tr><td>1</td><td>t4–t7</td><td>2</td></tr>
+                <tr><td>2</td><td>t8–t9</td><td>11</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="fig">
+          <div class="fig-title">请求 B 的 block table</div>
+          <p class="fig-note" style="margin-top:0;margin-bottom:10px">请求 B 包含 5 个 token，对应 2 个逻辑 block。</p>
+          <div class="table-wrap">
+            <table class="plain">
+              <thead>
+                <tr><th>逻辑 block</th><th>token</th><th>物理编号</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>0</td><td>t0–t3</td><td>3</td></tr>
+                <tr><td>1</td><td>t4</td><td>8</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <p class="ask">block table 张量示例</p>
+      <ol class="points">
+        <li>在本例里，block table 是一张 <code>int32</code> 二维张量，形状为 <code>[max_num_reqs, max_num_blocks_per_req]</code>。一行对应一条请求，从左到右依次存放逻辑 block 0、1、2… 的物理编号，含义与上文请求 A、B 的表格相同。</li>
+        <li><strong>每个 KV cache 组各持有一份</strong> block table。同一批请求在各组里占用相同的行号，但各行中的物理编号可以不同，因为各组从同一池中独立分配 block。</li>
+        <li><strong>多组如何组合</strong>：worker 按组编号保存多张表，而不是拼成一张大表。调度一步时，对每条请求会同时更新各组里同一行，每组写入本组新领到的物理 block 列表。某层计算注意力时，只传入该层所属那一组的 block table。</li>
+      </ol>
+    </div>
+
+    <div class="panel" data-step="3">
+      <p class="ask">如何由 token 的位置（position）得到 slot_mapping</p>
+      <ol class="points">
+        <li>逻辑 block 下标为 <code>position // block_size</code>，块内偏移为 <code>position % block_size</code>。</li>
+        <li>查该行 block table 得到物理 block 编号 <code>P</code>。</li>
+        <li>扁平槽位为 <code>slot = P × block_size + (position % block_size)</code>。</li>
+      </ol>
+
+      <div class="fig">
+        <div class="fig-title">请求 A 写入 t5（<code>block_size = 4</code>）</div>
+        <p class="fig-note" style="margin-top:0;margin-bottom:10px">A 的 block table 为逻辑 0→7、1→2、2→11。t5 的 <code>position = 5</code>。</p>
+        <div class="table-wrap">
+          <table class="plain">
+            <thead>
+              <tr><th>量</th><th>值</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>逻辑 block</td><td>5 // 4 = 1</td></tr>
+              <tr><td>物理编号 P</td><td>2</td></tr>
+              <tr><td>块内偏移</td><td>5 % 4 = 1</td></tr>
+              <tr><td>slot</td><td>2 × 4 + 1 = 9</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="fig-note">本步若只调度 t5 一个 token，则 <code>slot_mapping</code> 长度为 1，其唯一元素为 9。多请求、多 token 时按调度顺序拼接成一条向量。</p>
+      </div>
+
+      <p class="ask">slot mapping 张量示例</p>
+      <p class="lead">为每组准备一维 <code>slot_mapping</code>，按本步 token 的顺序记录槽号。实际布局、索引类型和对齐要求由后端决定。</p>
+    </div>
+
+    <div class="panel" data-step="4">
+      <p class="ask">为什么要划分 cache 组</p>
+      <ol class="points">
+        <li>划分 cache 组是为了便于管理：注意力结构相同（如 head 数、维度相同），且 KV 参数相同（如 <code>block_size</code>、须保留的历史长度相同）的层，每个 token 在各层之间的逻辑 block 编号一致。</li>
+        <li>这些层共用一张 block table，管理器按 cache 组统一申请和归还 block，而不必每层单独维护一张表。</li>
+        <li>规格不一致的层须划入不同 cache 组。齐次模型通常只有一个 cache 组。</li>
+      </ol>
+
+      <div class="fig">
+        <div class="fig-title">四层共用同一张表，K、V 按层分别存放</div>
+        <div class="scroll">
+          <div class="layer-stack">
+            <div class="layer-line">
+              <span class="layer-name">L0</span><span class="layer-kv">L0 的 K、V</span>
+              <span class="cell a">7</span><span class="cell a">2</span><span class="cell a">11</span>
+            </div>
+            <div class="layer-line">
+              <span class="layer-name">L1</span><span class="layer-kv">L1 的 K、V</span>
+              <span class="cell a">7</span><span class="cell a">2</span><span class="cell a">11</span>
+            </div>
+            <div class="layer-line">
+              <span class="layer-name">L2</span><span class="layer-kv">L2 的 K、V</span>
+              <span class="cell a">7</span><span class="cell a">2</span><span class="cell a">11</span>
+            </div>
+            <div class="layer-line">
+              <span class="layer-name">L3</span><span class="layer-kv">L3 的 K、V</span>
+              <span class="cell a">7</span><span class="cell a">2</span><span class="cell a">11</span>
+            </div>
+          </div>
+        </div>
+        <p class="fig-note">四层的物理编号相同。物理 block 7 在 L0 中存放 L0 的 K、V，在 L1 中存放 L1 的 K、V。编号相同，数据按层分别存放。</p>
+      </div>
+
+      <p class="ask">两层在什么情况下可以划为同一组</p>
+      <ol class="points">
+        <li>注意力类型相同，例如同为 full attention、同为 MLA，或同为窗口大小相同的 sliding window。</li>
+        <li>本例假设 KV 头数、头维度和数据类型相同，实际分组还须匹配后端支持的页面大小。</li>
+        <li><code>block_size</code> 相同。</li>
+      </ol>
+    </div>
+
+    <div class="panel" data-step="5">
+      <p class="lead">模型共 4 层，L0、L1 为 full attention，L2、L3 为 sliding window（窗口为 4）。<code>block_size = 4</code>，KV 头数 8，头维度 128。请求 A 为 t0–t9，请求 B 为 t0–t4。</p>
+      <pre class="code">kv_caches[layer_name] = (K, V)      <span class="cm"># 键为层名，共 4 项</span>
+
+K.shape = V.shape = [num_blocks, block_size, num_kv_heads, head_size]
+                  = [12,         4,          8,            128]</pre>
+      <div class="fig">
+        <div class="fig-title">① kv_caches 展开：每层一行 K、一行 V，每格是一个物理 block</div>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch a"></i>请求 A</span>
+          <span class="legend-item"><i class="swatch b"></i>请求 B</span>
+          <span class="legend-item"><i class="swatch other"></i>另一 cache 组占用</span>
+          <span class="legend-item"><i class="swatch hole"></i>空块</span>
+          <span class="legend-item"><i class="swatch free"></i>未分配</span>
+        </div>
+        <div class="scroll">
+          <div class="kv-group">
+          <div class="kv-group-label">cache 组 0 · full attention</div>
+          <div class="kv-layer kv-slot-row">
+            <div class="kv-spacer"></div>
+            <div class="kv-rows">
+              <div class="seq">
+                <span class="seq-label short">槽</span>
+                <span class="cell slot">0–3</span><span class="cell slot">4–7</span><span class="cell slot">8–11</span><span class="cell slot">12–15</span>
+                <span class="cell slot">16–19</span><span class="cell slot">20–23</span><span class="cell slot">24–27</span><span class="cell slot">28–31</span>
+                <span class="cell slot">32–35</span><span class="cell slot">36–39</span><span class="cell slot">40–43</span><span class="cell slot">44–47</span>
+              </div>
+            </div>
+          </div>
+          <div class="kv-layer">
+            <div class="chip g0">L0<small>组 0</small></div>
+            <div class="kv-rows">
+              <div class="seq">
+                <span class="seq-label short">K</span>
+                <span class="cell hole">0</span><span class="cell other">1</span><span class="cell a">2</span><span class="cell b">3</span>
+                <span class="cell free">4</span><span class="cell other">5</span><span class="cell free">6</span><span class="cell a">7</span>
+                <span class="cell b">8</span><span class="cell other">9</span><span class="cell other">10</span><span class="cell a">11</span>
+              </div>
+              <div class="seq">
+                <span class="seq-label short">V</span>
+                <span class="cell hole">0</span><span class="cell other">1</span><span class="cell a">2</span><span class="cell b">3</span>
+                <span class="cell free">4</span><span class="cell other">5</span><span class="cell free">6</span><span class="cell a">7</span>
+                <span class="cell b">8</span><span class="cell other">9</span><span class="cell other">10</span><span class="cell a">11</span>
+              </div>
+            </div>
+          </div>
+          <div class="kv-layer">
+            <div class="chip g0">L1<small>组 0</small></div>
+            <div class="kv-rows">
+              <div class="seq">
+                <span class="seq-label short">K</span>
+                <span class="cell hole">0</span><span class="cell other">1</span><span class="cell a">2</span><span class="cell b">3</span>
+                <span class="cell free">4</span><span class="cell other">5</span><span class="cell free">6</span><span class="cell a">7</span>
+                <span class="cell b">8</span><span class="cell other">9</span><span class="cell other">10</span><span class="cell a">11</span>
+              </div>
+              <div class="seq">
+                <span class="seq-label short">V</span>
+                <span class="cell hole">0</span><span class="cell other">1</span><span class="cell a">2</span><span class="cell b">3</span>
+                <span class="cell free">4</span><span class="cell other">5</span><span class="cell free">6</span><span class="cell a">7</span>
+                <span class="cell b">8</span><span class="cell other">9</span><span class="cell other">10</span><span class="cell a">11</span>
+              </div>
+            </div>
+          </div>
+          </div>
+          <div class="kv-group g1">
+          <div class="kv-group-label">cache 组 1 · sliding window</div>
+          <div class="kv-layer kv-slot-row">
+            <div class="kv-spacer"></div>
+            <div class="kv-rows">
+              <div class="seq">
+                <span class="seq-label short">槽</span>
+                <span class="cell slot">0–3</span><span class="cell slot">4–7</span><span class="cell slot">8–11</span><span class="cell slot">12–15</span>
+                <span class="cell slot">16–19</span><span class="cell slot">20–23</span><span class="cell slot">24–27</span><span class="cell slot">28–31</span>
+                <span class="cell slot">32–35</span><span class="cell slot">36–39</span><span class="cell slot">40–43</span><span class="cell slot">44–47</span>
+              </div>
+            </div>
+          </div>
+          <div class="kv-layer">
+            <div class="chip g1">L2<small>组 1</small></div>
+            <div class="kv-rows">
+              <div class="seq">
+                <span class="seq-label short">K</span>
+                <span class="cell hole">0</span><span class="cell b">1</span><span class="cell other">2</span><span class="cell other">3</span>
+                <span class="cell free">4</span><span class="cell a">5</span><span class="cell free">6</span><span class="cell other">7</span>
+                <span class="cell other">8</span><span class="cell a">9</span><span class="cell b">10</span><span class="cell other">11</span>
+              </div>
+              <div class="seq">
+                <span class="seq-label short">V</span>
+                <span class="cell hole">0</span><span class="cell b">1</span><span class="cell other">2</span><span class="cell other">3</span>
+                <span class="cell free">4</span><span class="cell a">5</span><span class="cell free">6</span><span class="cell other">7</span>
+                <span class="cell other">8</span><span class="cell a">9</span><span class="cell b">10</span><span class="cell other">11</span>
+              </div>
+            </div>
+          </div>
+          <div class="kv-layer">
+            <div class="chip g1">L3<small>组 1</small></div>
+            <div class="kv-rows">
+              <div class="seq">
+                <span class="seq-label short">K</span>
+                <span class="cell hole">0</span><span class="cell b">1</span><span class="cell other">2</span><span class="cell other">3</span>
+                <span class="cell free">4</span><span class="cell a">5</span><span class="cell free">6</span><span class="cell other">7</span>
+                <span class="cell other">8</span><span class="cell a">9</span><span class="cell b">10</span><span class="cell other">11</span>
+              </div>
+              <div class="seq">
+                <span class="seq-label short">V</span>
+                <span class="cell hole">0</span><span class="cell b">1</span><span class="cell other">2</span><span class="cell other">3</span>
+                <span class="cell free">4</span><span class="cell a">5</span><span class="cell free">6</span><span class="cell other">7</span>
+                <span class="cell other">8</span><span class="cell a">9</span><span class="cell b">10</span><span class="cell other">11</span>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+        <p class="fig-note">每格是一个物理 block，含 4 个槽，每个槽存放一个 token 的 <code>[8, 128]</code>。物理 block 1 覆盖槽 4–7，以此类推。同组两层的分配完全相同。</p>
+      </div>
+
+      <div class="pair">
+        <div class="fig">
+          <div class="fig-title">② cache 组 0 的 block table（L0、L1）</div>
+          <div class="scroll">
+            <div class="seq">
+              <span class="seq-label"></span>
+              <span class="cell head w">逻辑 0</span><span class="cell head w">逻辑 1</span><span class="cell head w">逻辑 2</span>
+            </div>
+            <div class="seq">
+              <span class="seq-label">A</span>
+              <span class="cell a w">7</span><span class="cell a w">2</span><span class="cell a w">11</span>
+            </div>
+            <div class="seq">
+              <span class="seq-label">B</span>
+              <span class="cell b w">3</span><span class="cell b w">8</span><span class="cell hole w">0</span>
+            </div>
+          </div>
+        </div>
+        <div class="fig">
+          <div class="fig-title">② cache 组 1 的 block table（L2、L3）</div>
+          <div class="scroll">
+            <div class="seq">
+              <span class="seq-label"></span>
+              <span class="cell head w">逻辑 0</span><span class="cell head w">逻辑 1</span><span class="cell head w">逻辑 2</span>
+            </div>
+            <div class="seq">
+              <span class="seq-label">A</span>
+              <span class="cell hole w">0</span><span class="cell a w">5</span><span class="cell a w">9</span>
+            </div>
+            <div class="seq">
+              <span class="seq-label">B</span>
+              <span class="cell b w">1</span><span class="cell b w">10</span><span class="cell hole w">0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="fig-note">0 为保留的空块。A 在 cache 组 1 中的逻辑 0（t0–t3）位于窗口之外，已归还。</p>
+
+      <div class="fig">
+        <div class="fig-title">③ 定位 A 的 t5：逻辑 5 // 4 = 1，偏移 5 % 4 = 1</div>
+        <div class="scroll">
+          <div class="seq">
+            <span class="seq-label">L0、L1</span>
+            <span class="cell a">t5</span><span class="arrow">→ 组 0 表 →</span>
+            <span class="cell a">2</span><span class="arrow">→</span>
+            <span class="cell a wide">K、V[2, 1]</span>
+          </div>
+          <div class="seq">
+            <span class="seq-label">L2、L3</span>
+            <span class="cell a">t5</span><span class="arrow">→ 组 1 表 →</span>
+            <span class="cell a">5</span><span class="arrow">→</span>
+            <span class="cell a wide">K、V[5, 1]</span>
+          </div>
+        </div>
+        <p class="fig-note">上图只展示地址映射。每个位置的 K、V 形状各为 <code>[8, 128]</code>。滑窗组中 t5 所在块仍有其他位置在用，t5 本身已超出当前窗口，不能参与 t10 的注意力。</p>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">④ 写入 A 的 t10：逻辑 10 // 4 = 2，偏移 10 % 4 = 2</div>
+        <div class="scroll">
+          <div class="seq">
+            <span class="seq-label">组 0</span>
+            <span class="cell g2">t10</span><span class="arrow">→</span>
+            <span class="cell a">11</span><span class="arrow">→</span>
+            <span class="cell g2 wide">slot = 11 × 4 + 2 = 46</span>
+          </div>
+          <div class="seq">
+            <span class="seq-label">组 1</span>
+            <span class="cell g2">t10</span><span class="arrow">→</span>
+            <span class="cell a">9</span><span class="arrow">→</span>
+            <span class="cell g2 wide">slot = 9 × 4 + 2 = 38</span>
+          </div>
+        </div>
+        <p class="fig-note">写 KV 时，需先将 block table 转换为 slot mapping，每个 cache 组各一份。</p>
+      </div>
+    </div>
+
+    <div class="panel" data-step="6">
+      <ol class="points">
+        <li><strong>前缀缓存（prefix caching）下，多条请求共享相同前缀时，block table 长什么样？</strong><br>逻辑 block 仍从 0 起编号；若前缀已命中缓存，不同请求的前若干列可能指向相同的物理 block 编号，并配合引用计数共用同一块 KV。分叉后若要修改共享块，应先取得独占的写入位置，例如用写时复制保护另一条请求。</li>
+        <li><strong>KV 读算子和写算子分别是如何工作的？</strong><br>本例的读路径借助块表找到历史 KV，并按可见范围参与注意力。写路径按本步各 token 的槽号，把每层新生成的 K、V 放到相应位置。</li>
+      </ol>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const stepInfo = [
+  {
+    title: "KV cache 按层保存历史 token 的 K 和 V；生成新 token 时直接读取，避免每一步重算整段历史。",
+    subtitle: ""
+  },
+  {
+    title: "推理框架将连续 <code>block_size</code> 个 token 的 K 和 V 作为一个 block，block 是 KV 管理的最小单位。",
+    subtitle: ""
+  },
+  {
+    title: "block table 记录逻辑 block 与物理编号的对应关系。一条请求的多个 block 可以对应不相邻的物理编号。",
+    subtitle: ""
+  },
+  {
+    title: "slot mapping 把本步输入位置预先换算为扁平槽号，供写入算子直接使用。",
+    subtitle: ""
+  },
+  {
+    title: "注意力结构与 KV 参数相同的层划入同一 cache 组，共用 block table，统一申请和归还 block。",
+    subtitle: ""
+  },
+  {
+    title: "以 4 层混合模型搭配不同请求，展示完整的 KV cache 管理过程。",
+    subtitle: ""
+  },
+  {
+    title: "",
+    subtitle: ""
+  }
+];
+
+function showStep(step) {
+  document.getElementById("stepDescription").innerHTML = stepInfo[step].title;
+  const subtitle = document.getElementById("stepSubtitle");
+  subtitle.textContent = stepInfo[step].subtitle;
+  subtitle.style.display = stepInfo[step].subtitle ? "" : "none";
+  document.querySelectorAll(".panel").forEach((panel, i) => {
+    panel.classList.toggle("active", i === step);
+  });
+  document.querySelectorAll(".step-controls .step-btn").forEach((btn, i) => {
+    btn.classList.toggle("active", i === step);
+  });
+  window.scrollTo(0, 0);
+}
+
+showStep(0);
+</script>
+</body>
+</html>

@@ -3,8 +3,11 @@ title: KV Cache
 domain: inference-systems
 status: draft
 owner: maintainers
+authors:
+  - alan
+  - Ikarosy
 license: CC-BY-4.0
-updated: 2026-06-08
+updated: 2026-12-17
 ---
 
 # KV Cache
@@ -185,6 +188,34 @@ KV Cache 管理难，不只是因为它大，还因为请求形态很不规则�
 如果系统给每个请求预留一大块连续显存，短请求可能浪费很多空间；如果按需增长，又可能造成显存碎片。连续空间不够时，即使总剩余显存看起来还不少，也可能无法放下新的 KV Cache。
 
 这就是后面要讲 PagedAttention 的原因：它把 KV Cache 分成块，减少连续分配带来的浪费和碎片问题。
+
+## 用 block table 和 slot mapping 定位读写槽位
+
+[逐步查看 block table、slot mapping 和两组 KV 的布局](../assets/ai-infra/kv-cache.html)。假设每个 block 容纳 4 个 token，位置从 0 开始。请求 A 有 10 个 token，依次占用物理块 7、2、11。块 11 已写入 t8、t9，下一次写 t10 可以沿用这块。
+
+```python
+def slot_for(position, block_table, block_size):
+    logical, offset = divmod(position, block_size)
+    return block_table[logical] * block_size + offset
+
+assert slot_for(5, [7, 2, 11], 4) == 9
+assert slot_for(10, [7, 2, 11], 4) == 46
+```
+
+在这个简化布局里，一层的 K 和 V 各为 `[12, 4, 8, 128]`，四个轴依次为物理块、块内位置、KV 头、头维度。读历史 t5 时，查询 A 的第 1 个逻辑块得到物理块 2，在 K、V 中分别读 `[2, 1]`，每份形状为 `[8, 128]`。写新 token 时，可按本轮输入顺序预先算好一维 `slot_mapping` 向量，供写入算子逐项定位。这里的槽号以 token 为单位，具体张量布局、步幅和索引类型取决于后端。
+
+### 同一 cache 组的层如何共用块表
+
+假设 L0、L1 需要完整历史，L2、L3 只看最近 4 个位置。下面用 0 代表空块，B 是另一条长度为 5 的请求。
+
+| cache 组 | A 的块表 | B 的块表 | A 写 t10 的槽号 |
+| --- | --- | --- | --- |
+| L0、L1 全注意力 | [7, 2, 11] | [3, 8, 0] | `11 × 4 + 2 = 46` |
+| L2、L3 滑窗 | [0, 5, 9] | [1, 10, 0] | `9 × 4 + 2 = 38` |
+
+滑窗组可以归还 A 的第一块。第二块还包含窗口内的 t7，因此 t5 即使仍在存储中，也不能参与 t10 的滑窗注意力。块表定位存储，窗口和因果掩码决定哪些位置可见。组内各层使用相同的块号，读写各层自己的数据。跨请求命中[相同前缀](prefix-cache.md)时，还可能共享只读块，需要跟踪引用关系。
+
+继续阅读 [PagedAttention](paged-attention.md) 和 [vLLM 混合 KV 管理器设计](https://docs.vllm.ai/en/latest/design/hybrid_kv_cache_manager/)，了解分组、页面大小和物理内存池之间的关系。
 
 ## KV Cache 和 Batching 的关系
 

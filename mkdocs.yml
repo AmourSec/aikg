@@ -149,6 +149,9 @@ nav:
   - Kernel、算子与编译优化:
       - 概览: 05-kernels-compilers/index.md
       - Attention 机制与计算模式: 05-kernels-compilers/attention-computation-patterns.md
+      - DSA 与跨层索引复用: 05-kernels-compilers/deepseek-sparse-attention.md
+      - 算子下发与同步: 05-kernels-compilers/operator-dispatch-sync.md
+      - 推理图模式与重放档位: 05-kernels-compilers/graph-replay.md
       - Triton Kernel 编程: 05-kernels-compilers/triton.md
       - TorchInductor 与 PyTorch 编译栈: 05-kernels-compilers/torchinductor.md
       - MLIR 与 AI 编译 IR: 05-kernels-compilers/mlir-ai-compiler-ir.md

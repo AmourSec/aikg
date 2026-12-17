@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Infra：图模式</title>
+<style>
+:root {
+  --surface-1:      #fcfcfb;
+  --surface-2:      #f9f9f7;
+  --text-primary:   #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted:     #898781;
+  --gridline:       #e1e0d9;
+  --baseline:       #c3c2b7;
+  --border:         rgba(11,11,11,0.10);
+
+  --blue:           #2a78d6;
+  --blue-100:       #cde2fb;
+  --blue-200:       #9ec5f4;
+  --blue-300:       #6da7ec;
+  --blue-600:       #184f95;
+
+  --violet:         #4a3aa7;
+  --violet-100:     #e7e5f6;
+
+  --yellow:         #eda100;
+  --yellow-100:     #fef2cd;
+  --yellow-600:     #8a5d00;
+
+  --good:           #0ca30c;
+  --good-bg:        #d4f0d4;
+  --critical:       #d03b3b;
+  --critical-bg:    #fad9d9;
+
+  --radius: 8px;
+  --radius-sm: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-1:      #1a1a19;
+    --surface-2:      #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+
+    --blue:           #3987e5;
+    --blue-100:       #1a3152;
+    --blue-200:       #1e3e64;
+    --blue-300:       #2a78d6;
+    --blue-600:       #9ec5f4;
+
+    --violet:         #9085e9;
+    --violet-100:     #25223d;
+
+    --yellow:         #c98500;
+    --yellow-100:     #3d2e14;
+    --yellow-600:     #f5c75a;
+
+    --good:           #0ca30c;
+    --good-bg:        #1a3018;
+    --critical:       #e66767;
+    --critical-bg:    #3d1a1a;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: auto; }
+
+body {
+  font-size: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px 64px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container { max-width: 960px; width: 100%; min-width: 0; }
+
+.header { text-align: center; margin-bottom: 24px; }
+.header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.header p {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin-top: 10px;
+  line-height: 1.75;
+}
+
+.step-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.step-btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.step-btn:hover { border-color: var(--blue); color: var(--blue); }
+.step-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+.card {
+  background: var(--surface-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 32px 28px;
+  margin-bottom: 24px;
+}
+.step-description { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.step-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+  line-height: 1.7;
+}
+.step-subtitle:empty { display: none; }
+.panel { display: none; }
+.panel.active { display: block; }
+
+h3 { font-size: 16px; font-weight: 650; margin: 24px 0 10px; }
+p, li { font-size: 16px; line-height: 1.8; color: var(--text-secondary); }
+p + p { margin-top: 12px; }
+ul, ol { padding-left: 20px; }
+li + li { margin-top: 8px; }
+strong { color: var(--text-primary); font-weight: 650; }
+code {
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  font-size: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+.phase-box code, .meta-panel code, .snippet pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.phase-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin: 16px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
+.phase-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+.phase-dot.blue { background: var(--blue); }
+.phase-dot.yellow { background: var(--yellow); }
+.phase-box strong { color: var(--text-primary); }
+
+.sub-controls { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+
+.case {
+  margin: 16px 0 8px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.case-caption {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+.tl-scroll { overflow-x: auto; }
+.sched + .sched { margin-top: 18px; }
+.sched-title {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+.sched-note {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin-top: 8px;
+}
+.sched-body {
+  display: grid;
+  grid-template-columns: 44px minmax(460px, 1fr);
+  gap: 6px 8px;
+  align-items: center;
+}
+.who {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  padding: 8px 0;
+}
+.who.cpu { background: var(--blue-100); color: var(--blue-600); }
+.who.npu { background: var(--blue-100); color: var(--blue-600); }
+.track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(84px, 1fr));
+  gap: 6px;
+}
+.op { display: flex; min-height: 36px; }
+.launch, .kern, .bubble, .once {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.launch small, .once small, .kern small { font-size: 13px; font-weight: 650; }
+.launch {
+  width: 100%;
+  background: var(--blue-100);
+  color: var(--blue-600);
+  border: 1px solid var(--blue-300);
+}
+.bubble {
+  flex: 1.7;
+  margin-right: 3px;
+  color: var(--yellow-600);
+  border: 1px dashed var(--yellow);
+  background: var(--yellow-100);
+  font-size: 13px;
+}
+.kern {
+  flex: 0.9;
+  background: var(--blue-100);
+  color: var(--text-primary);
+  border: 1.5px solid var(--blue-300);
+}
+.track.graph {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.once {
+  flex: 0 0 108px;
+  background: var(--blue-100);
+  color: var(--blue-600);
+  border: 1.5px solid var(--blue);
+}
+.spacer { flex: 0 0 108px; }
+.pack { display: flex; gap: 2px; flex: 0 0 280px; }
+.pack .kern { flex: 1; }
+
+.phase-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 18px 0 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.phase-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 24px;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.phase-tab:hover { color: var(--blue-600); }
+.phase-tab.active {
+  background: var(--blue-100);
+  color: var(--blue-600);
+  border-color: var(--blue-300);
+}
+.phase-tab:focus-visible, .mode-choice:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.phase-pane { display: none; }
+.phase-pane.active { display: block; }
+/* Input-to-operator relationship, shared by capture and replay. */
+.graph-flow {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) 64px minmax(0, 2.5fr);
+  align-items: center;
+  padding: 16px 0;
+}
+.graph-input {
+  border: 1px solid var(--blue-300);
+  background: var(--blue-100);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.graph-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+.graph-input strong { display: block; font-size: 16px; }
+.graph-input code { display: inline-block; margin-top: 8px; color: var(--blue-600); }
+.graph-values { font-size: 13px; color: var(--blue-600); line-height: 1.7; margin-top: 10px; }
+.graph-link { color: var(--blue); text-align: center; font-size: 24px; }
+.graph-link small { display: block; font-size: 13px; margin-bottom: 4px; }
+.graph-operators {
+  border: 1px solid var(--blue-300);
+  border-radius: var(--radius);
+  padding: 16px 12px;
+  background: var(--surface-1);
+}
+.graph-chain { display: flex; align-items: center; gap: 6px; }
+.graph-node {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 12px 2px;
+  border-radius: var(--radius-sm);
+  background: var(--blue-100);
+  color: var(--blue-600);
+  font-size: 13px;
+  font-weight: 650;
+}
+.graph-chain .arrow { color: var(--text-muted); font-size: 14px; }
+.graph-caption { font-size: 14px; color: var(--text-secondary); margin-top: 10px; line-height: 1.7; }
+@media (max-width: 600px) {
+  .graph-flow { grid-template-columns: minmax(0, 1fr); padding: 8px 0; }
+  .graph-link { padding: 8px; font-size: 0; }
+  .graph-link::after { content: "↓"; font-size: 24px; }
+  .graph-link small { display: inline; font-size: 13px; margin-right: 8px; vertical-align: middle; }
+  .graph-operators { padding: 14px 10px; }
+  .graph-chain { gap: 4px; }
+  .graph-node { font-size: 13px; }
+}
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 12px 0 4px; }
+.legend span { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-secondary); }
+.sw { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+.sw.graph { background: var(--blue-100); border: 1.5px solid var(--blue-300); }
+.sw.live { background: var(--yellow-100); border: 1.5px dashed var(--yellow); }
+.sw.real { background: var(--blue-100); border: 1.5px solid var(--blue-300); }
+.sw.pad { background: var(--surface-1); border: 1.5px dashed var(--baseline); }
+
+.mode-controls { display: flex; gap: 6px; margin: 20px 0 16px; flex-wrap: wrap; }
+.mode-choice {
+  padding: 8px 18px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.mode-choice.active { color: var(--blue-600); background: var(--blue-100); border-color: var(--blue-300); }
+.mode-board { overflow-x: auto; padding: 20px; border: 1px solid var(--border); border-radius: 10px; }
+.mode-board-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.mode-board-title strong { font-size: 16px; }
+.mode-board-title span { font-size: 13px; color: var(--text-secondary); }
+.execution-flow { min-width: 520px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.execution-unit { flex: 1; min-width: 0; }
+.execution-unit .unit-label { font-size: 13px; color: var(--text-muted); text-align: center; margin-bottom: 7px; }
+.execution-node { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 4px; font-size: 13px; font-weight: 600; border-radius: 5px; }
+.execution-unit.eager .execution-node { border: 1px dashed var(--yellow); color: var(--yellow-600); background: var(--yellow-100); }
+.execution-unit.graph { padding: 8px; border: 1px solid var(--blue-300); border-radius: 7px; background: var(--surface-1); }
+.execution-unit.graph .unit-label { color: var(--blue-600); }
+.execution-unit.graph .execution-node { background: var(--blue-100); color: var(--blue-600); }
+.execution-arrow { color: var(--text-muted); font-size: 16px; flex-shrink: 0; }
+.execution-inner { display: flex; align-items: center; gap: 8px; }
+.execution-inner .execution-node { flex: 1; min-width: 0; }
+.mode-key { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--text-secondary); }
+.mode-key span { display: flex; align-items: center; gap: 6px; }
+.mode-key i { width: 14px; height: 10px; display: inline-block; border-radius: 2px; }
+.mode-key .captured { border: 1px solid var(--blue-300); background: var(--blue-100); }
+.mode-key .uncaptured { border: 1px dashed var(--yellow); background: var(--yellow-100); }
+
+.stream-timeline { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); overflow-x: auto; }
+.stream-timeline-title { font-size: 14px; font-weight: 650; margin-bottom: 10px; }
+.stream-row { display: grid; grid-template-columns: 72px minmax(880px, 1fr); gap: 10px; align-items: center; min-width: 962px; }
+.stream-row + .stream-row { margin-top: 6px; }
+.stream-label { font-size: 13px; font-weight: 650; color: var(--text-secondary); }
+.stream-track { display: grid; grid-template-columns: repeat(13, minmax(64px, 1fr)); gap: 4px; align-items: center; height: 44px; }
+.stream-block { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 5px 8px; border-radius: 4px; font-size: 12px; font-weight: 650; line-height: 1.4; text-align: center; white-space: normal; }
+.stream-block.graph { background: var(--blue-100); color: var(--blue-600); border: 1px solid var(--blue-300); }
+.stream-block.attn { background: var(--yellow-100); color: var(--yellow-600); border: 1px dashed var(--yellow); }
+.stream-block.gap { background: transparent; color: var(--text-muted); border: 1px dashed var(--baseline); }
+.stream-note { margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+
+@media (max-width: 480px) {
+  .mode-board { padding: 14px 10px; }
+  .mode-board-title { flex-direction: column; gap: 4px; }
+  .execution-flow, .execution-inner { gap: 5px; }
+  .execution-unit.graph { padding: 6px; }
+}
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
+.meta-panel {
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+}
+.meta-panel.target { background: var(--surface-2); border-color: var(--border); border-left: 3px solid var(--blue); }
+.meta-panel.draft { background: var(--surface-2); border-color: var(--border); border-left: 3px solid var(--violet); }
+.meta-panel h3 { margin: 0 0 8px; font-size: 14px; }
+.meta-panel p { font-size: 14px; color: var(--text-primary); margin: 0; }
+.meta-panel p + p { margin-top: 8px; }
+
+.table-wrap { overflow-x: auto; margin: 8px 0 14px; }
+@media (max-width: 600px) { .table-wrap table { min-width: 560px; } }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.65;
+}
+th { color: var(--text-muted); font-weight: 600; font-size: 14px; }
+td { color: var(--text-secondary); }
+tr.hit td { background: var(--blue-100); color: var(--text-primary); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.snippet { border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); margin: 12px 0; }
+.snippet .tag {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 6px 10px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+.snippet pre {
+  margin: 0;
+  padding: 12px 12px 14px;
+  overflow-x: auto;
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  white-space: pre;
+}
+
+.steps { display: flex; flex-direction: column; margin: 8px 0 4px; }
+.step { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start; }
+.step-rail { display: flex; flex-direction: column; align-items: center; }
+.step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.step.graph .step-num { background: var(--blue-100); color: var(--blue-600); border: 1px solid var(--blue-300); }
+.step-line { width: 2px; flex: 1; min-height: 18px; background: var(--gridline); margin: 4px 0; }
+.step:last-child .step-line { display: none; }
+.step-body { padding-bottom: 18px; }
+.step-body h3 { margin: 2px 0 6px; font-size: 16px; }
+.step-body p { margin: 0; }
+
+@media (max-width: 720px) {
+  body { padding: 24px 12px 48px; }
+  .card { padding: 22px 16px; }
+  .header h1 { font-size: 24px; }
+  .step-btn { font-size: 14px; padding: 8px 12px; }
+  .pair { grid-template-columns: 1fr; }
+}
+.article-link {display:inline-block; font-size:14px; margin-bottom:16px; color:var(--blue-600); text-decoration:underline;}
+.container { min-width:0; }
+@media (max-width:600px) {
+  body {padding:12px;}
+  .card {padding:12px;}
+  .step-controls {flex-wrap:wrap;}
+  .panel, .sub-panel, .compare-case {min-width:0; overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <a class="article-link" href="../../05-kernels-compilers/graph-replay/">← 返回知识库正文</a>
+  <header class="header">
+    <h1>AI Infra：图模式</h1>
+  </header>
+
+  <div class="step-controls">
+    <button type="button" class="step-btn active" onclick="showStep(0)">① 为什么需要图模式</button>
+    <button type="button" class="step-btn" onclick="showStep(1)">② 原理</button>
+    <button type="button" class="step-btn" onclick="showStep(2)">③ 有哪些图</button>
+    <button type="button" class="step-btn" onclick="showStep(3)">④ 档位设置</button>
+    <button type="button" class="step-btn" onclick="showStep(4)">⑤ 其他问题</button>
+  </div>
+
+  <div class="card" id="mainCard">
+    <div id="stepDescription" class="step-description"></div>
+    <div id="stepSubtitle" class="step-subtitle"></div>
+
+    <div class="panel active" data-step="0">
+      <p>图模式依赖稳定的算子执行顺序，以及算子读写的 tensor 地址。捕获阶段将这些信息记录为图；每步可以更新 tensor 的数值，但需保持地址不变。重放时，CPU 通过一次 replay 提交算子序列，减少逐个下发 kernel 的开销。</p>
+
+      <div class="case">
+        <div class="case-caption">示意算子序列，时间从左到右</div>
+        <div class="tl-scroll">
+          <div class="sched">
+            <div class="sched-title">Eager：CPU 逐个下发，NPU 上出现空泡</div>
+            <div class="sched-body">
+              <div class="who cpu">CPU</div>
+              <div class="track">
+                <div class="op"><div class="launch"><small>下发</small>算子 A</div></div>
+                <div class="op"><div class="launch"><small>下发</small>算子 B</div></div>
+                <div class="op"><div class="launch"><small>下发</small>算子 C</div></div>
+                <div class="op"><div class="launch"><small>下发</small>算子 D</div></div>
+                <div class="op"><div class="launch"><small>下发</small>算子 E</div></div>
+              </div>
+              <div class="who npu">NPU</div>
+              <div class="track">
+                <div class="op"><div class="bubble">空泡</div><div class="kern">算子 A</div></div>
+                <div class="op"><div class="bubble">空泡</div><div class="kern">算子 B</div></div>
+                <div class="op"><div class="bubble">空泡</div><div class="kern">算子 C</div></div>
+                <div class="op"><div class="bubble">空泡</div><div class="kern">算子 D</div></div>
+                <div class="op"><div class="bubble">空泡</div><div class="kern">算子 E</div></div>
+              </div>
+            </div>
+            <p class="sched-note">当 CPU 的下发速度低于 NPU 的执行速度时，NPU 可能在相邻 kernel 之间等待后续任务。这类等待间隔称为空泡，图中展示了下发开销成为瓶颈的情形。</p>
+          </div>
+
+          <div class="sched">
+            <div class="sched-title">图模式：一次提交算子序列，减少下发等待</div>
+            <div class="sched-body">
+              <div class="who cpu">CPU</div>
+              <div class="track graph">
+                <div class="once"><small>一次提交</small>replay</div>
+              </div>
+              <div class="who npu">NPU</div>
+              <div class="track graph">
+                <div class="spacer"></div>
+                <div class="pack">
+                  <div class="kern">算子 A</div>
+                  <div class="kern">算子 B</div>
+                  <div class="kern">算子 C</div>
+                  <div class="kern">算子 D</div>
+                  <div class="kern">算子 E</div>
+                </div>
+              </div>
+            </div>
+            <p class="sched-note">CPU 一次提交已捕获的序列，NPU 按依赖关系执行后续 kernel，减少逐个下发造成的等待。</p>
+          </div>
+        </div>
+        <div class="legend">
+          <span><i class="sw real"></i>CPU 正在下发</span>
+          <span><i class="sw live"></i>NPU 等待后续任务</span>
+          <span><i class="sw graph"></i>NPU 正在计算</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" data-step="1">
+      <p><strong>捕获</strong>固定形状下的算子顺序和 tensor 地址；<strong>重放</strong>沿用这些地址，只更新输入数值后提交整张图。</p>
+      <p>形状需匹配已捕获档位；不匹配时先 padding，仍无法覆盖则回退 eager。</p>
+
+      <div class="phase-tabs" role="tablist">
+        <button type="button" class="phase-tab active" id="phaseBtn0" aria-controls="colCapture" role="tab" aria-selected="true" onclick="showPhase(0)">捕获</button>
+        <button type="button" class="phase-tab" id="phaseBtn1" aria-controls="colReplay" role="tab" aria-selected="false" onclick="showPhase(1)">重放</button>
+      </div>
+
+      <div class="case">
+        <div class="phase-pane active" id="colCapture" role="tabpanel" aria-labelledby="phaseBtn0">
+          <div class="graph-flow" role="img" aria-label="捕获：算子 A 从固定地址 A 读取输入，计算结果依次传递至 算子 B、算子 C、算子 D 和 算子 E。">
+            <div class="graph-input">
+              <div class="graph-label">捕获时准备</div>
+              <strong>静态输入 tensor</strong>
+              <code>固定地址 A</code>
+              <div class="graph-values">占位数据 · 长度 8</div>
+            </div>
+            <div class="graph-link"><small>读取</small>→</div>
+            <div class="graph-operators">
+              <div class="graph-label">捕获算子顺序与读写地址</div>
+              <div class="graph-chain">
+                <span class="graph-node">算子 A</span><span class="arrow">→</span>
+                <span class="graph-node">算子 B</span><span class="arrow">→</span>
+                <span class="graph-node">算子 C</span><span class="arrow">→</span>
+                <span class="graph-node">算子 D</span><span class="arrow">→</span>
+                <span class="graph-node">算子 E</span>
+              </div>
+              <div class="graph-caption">算子 A 读取地址 A，后续算子依次接收前序计算结果。</div>
+            </div>
+          </div>
+        </div>
+        <div class="phase-pane" id="colReplay" role="tabpanel" aria-labelledby="phaseBtn1">
+          <div class="graph-flow" role="img" aria-label="重放：算子 A 从固定地址 A 读取输入，计算结果依次传递至 算子 B、算子 C、算子 D 和 算子 E。">
+            <div class="graph-input">
+              <div class="graph-label">重放前更新</div>
+              <strong>静态输入 tensor</strong>
+              <code>固定地址 A</code>
+              <div class="graph-values">本步数据 · 6 个 token + 2 个 padding</div>
+            </div>
+            <div class="graph-link"><small>读取</small>→</div>
+            <div class="graph-operators">
+              <div class="graph-label">重放已捕获的算子序列</div>
+              <div class="graph-chain">
+                <span class="graph-node">算子 A</span><span class="arrow">→</span>
+                <span class="graph-node">算子 B</span><span class="arrow">→</span>
+                <span class="graph-node">算子 C</span><span class="arrow">→</span>
+                <span class="graph-node">算子 D</span><span class="arrow">→</span>
+                <span class="graph-node">算子 E</span>
+              </div>
+              <div class="graph-caption">算子 A 仍读取地址 A，算子顺序与地址绑定保持不变。</div>
+            </div>
+          </div>
+        </div>
+        <p id="phaseNote" style="margin-top:12px"></p>
+      </div>
+
+      <div class="steps" id="phaseSteps"></div>
+
+      <div class="phase-box">
+        <span class="phase-dot blue"></span>
+        <div>例：本步 6 个 token 没有档位 6，就补齐到 8；采样只读取有效位置。</div>
+      </div>
+    </div>
+
+    <div class="panel" data-step="2">
+      <p>forward 有三种执行方式：<strong>eager</strong>、<strong>分段图</strong>、<strong>整图</strong>。配置项决定 decode 和混合 batch 各自采用哪一种。</p>
+
+      <div class="mode-controls" role="group" aria-label="图的执行方式">
+        <button type="button" class="mode-choice active" id="modeBtn0" aria-pressed="true" onclick="showMode(0)">Eager</button>
+        <button type="button" class="mode-choice" id="modeBtn1" aria-pressed="false" onclick="showMode(1)">分段图</button>
+        <button type="button" class="mode-choice" id="modeBtn2" aria-pressed="false" onclick="showMode(2)">整图</button>
+      </div>
+      <div id="modePipe"></div>
+      <div class="mode-key">
+        <span><i class="captured"></i>蓝框：图内 replay</span>
+        <span><i class="uncaptured"></i>黄框：图外下发</span>
+      </div>
+      <p id="modeText" style="margin-top:16px"></p>
+      <div id="piecewiseDetails">
+      <div class="phase-box"><span class="phase-dot yellow"></span><div><strong>为什么 Attention 常在图外？</strong>它依赖每步变化的序列长度、block table 和 slot 等调度元数据；部分后端无法稳定地把这些参数绑定进图，因此通常在 Attention 处切开。</div></div>
+      <div class="stream-timeline" aria-label="两层模型的三个图段时序示意图">
+        <div class="stream-timeline-title">Piecewise：两层模型从 Attention 处切开，形成 3 个图段</div>
+        <div class="stream-row"><div class="stream-label">段 1</div><div class="stream-track"><span class="stream-block graph" style="grid-column:1 / span 3">Layer 1 前半段</span><span class="stream-block attn" style="grid-column:4 / span 2">Attention 1</span></div></div>
+        <div class="stream-row"><div class="stream-label">段 2</div><div class="stream-track"><span class="stream-block graph" style="grid-column:6 / span 3">Layer 1 后半段 + Layer 2 前半段</span><span class="stream-block attn" style="grid-column:9 / span 2">Attention 2</span></div></div>
+        <div class="stream-row"><div class="stream-label">段 3</div><div class="stream-track"><span class="stream-block graph" style="grid-column:11 / span 3">Layer 2 其余计算</span></div></div>
+        <div class="stream-note">时间 →。段 1 完成后才执行段 2，段 2 完成后才执行段 3；本图按依赖顺序示意，横向时间段不重叠，宽度不代表实际耗时。</div>
+      </div>
+      </div>
+
+      <h3>五种配置</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>配置</th><th>均匀 decode</th><th>prefill / 混合 batch</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>NONE</code></td><td>eager</td><td>eager</td></tr>
+            <tr><td><code>PIECEWISE</code></td><td>分段图</td><td>分段图</td></tr>
+            <tr><td><code>FULL</code></td><td>整图</td><td>整图</td></tr>
+            <tr><td><code>FULL_DECODE_ONLY</code></td><td>整图</td><td>eager</td></tr>
+            <tr><td><code>FULL_AND_PIECEWISE</code></td><td>整图</td><td>分段图</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>分段图按本步 token 数匹配；整图还要求请求数与捕获形状一致。</p>
+      <h3>图的资源开销</h3>
+      <p><strong>分段与资源：</strong>假设一个 32 层模型每层在 Attention 处切开，形成 33 个图段。若 16 个档位都独立捕获这些段，可能得到 16 × 33 = 528 个图实例。实际占用多少条流取决于后端与复用策略。</p>
+      <p><strong>显存：</strong>每个 size 对应的图都需要占用显存，用于静态缓冲区、workspace 和任务资源；档位越多，图资源管理与显存压力通常越大。</p>
+
+    </div>
+
+    <div class="panel" data-step="3">
+      <div class="mode-controls" role="group" aria-label="档位设置子栏">
+        <button type="button" class="mode-choice active" onclick="showSizeTab(0)" aria-pressed="true">框架如何匹配</button>
+        <button type="button" class="mode-choice" onclick="showSizeTab(1)" aria-pressed="false">投机解码</button>
+        <button type="button" class="mode-choice" onclick="showSizeTab(2)" aria-pressed="false">prefill + decode 混合</button>
+      </div>
+      <div class="size-pane">
+        <p><strong>图 size 指需要与捕获档位匹配的本步 token 个数。</strong></p>
+        <h3>先补齐 token，再匹配图的描述</h3>
+        <p>框架把本轮各请求参与 forward 的 token 数相加，得到 T，并向上选择最近的捕获档位 S。例如 T = 3，列表为 <code>[1,2,4,8]</code>，就补到 S = 4。</p>
+        <div class="table-wrap"><table><thead><tr><th>执行方式</th><th>请求数如何参与匹配</th></tr></thead><tbody>
+          <tr><td>分段图</td><td>按补齐后的 token 总数匹配，不以请求数作为匹配条件。例如，4 条请求各处理 1 个 token，与 1 条请求处理 4 个 token，均可使用 size = 4 的子图；请求维度无需补齐。</td></tr>
+          <tr><td>整图 · 均匀 decode</td><td>每个请求在当前步处理的 token 个数必须相同，且档位必须能被该个数整除。例如每请求处理 2 个 token，档位为 8，就对应 4 条请求；实际只有 3 条时，用 1 条占位请求补齐，不参与有效结果输出。动态投机导致各请求 query 长度不一致时，无法匹配 FULL_DECODE_ONLY 的均匀 decode 整图；可以按后端支持情况选择通用整图、分段图或 eager。</td></tr>
+          <tr><td>整图 · 通用 batch</td><td>同时对齐 token 总数和请求数，各请求的 token 数可以不同。例如档位为 32、max_num_seqs = 4，捕获时按 32 个 token、4 条请求准备；本步 3 条请求分别处理 28、3、1 个 token，总数已是 32，只需将请求元数据补至 4 条，无需将 token 平均分给各请求。</td></tr>
+        </tbody></table></div>
+        <p>调度器优先尝试 FULL，再尝试配置允许的 PIECEWISE；都没有可用键时回退 eager。</p>
+        <div class="phase-box"><span class="phase-dot blue"></span><div><strong>为什么保留 FULL_DECODE_ONLY？</strong>FULL 覆盖范围更广，但需要后端支持混合 batch 的整图捕获。FULL_DECODE_ONLY 只对均匀 decode 捕获整图，prefill 和混合 batch 使用 eager，适配与验证更简单；投机验证时，还可按固定的每请求 token 数准备更紧凑的请求元数据。它适合优先降低 decode 下发开销的场景。</div></div>
+        <p class="sched-note">以上是按 vLLM 图调度设计简化的示例。具体匹配键、填充策略及 vLLM-Ascend 的支持范围取决于版本、runner 与 Attention 后端。</p>
+      </div>
+      <div class="size-pane" hidden>
+        <h3>按验证时的 token 数设置 target 档位</h3>
+        <p>每请求有 K 个草稿 token 时，均匀验证 batch 通常每请求处理 K + 1 个 token。覆盖 n 条请求的 target 档位可按 <code>n × (K + 1)</code> 设置。</p>
+        <div class="phase-box"><span class="phase-dot blue"></span><div>若最大 batch size（<code>max_num_seqs</code>）设为 4，实际每轮仍可能只有 1、2、3 或 4 条请求。K = 1 时，对应 target token 数分别为 2、4、6、8，因此可设 <code>[2,4,6,8]</code>，覆盖这四种 batch。3 条请求时命中 6。</div></div>
+        <p>draft 需要单独捕获自己的图。</p>
+        <ul><li><strong>自回归草稿模型：</strong>只看单步 decode，每请求处理 1 个 token，与投机长度 K 无关。K 影响重复执行多少步，不改变单步输入大小；3 条请求每步就是 3 个 token，若使用上述档位列表则补到 4。此处讨论 decode，不包含首轮输入准备。</li>
+        <li><strong>并行草稿示例 A：</strong>单次 query 包含 1 个 anchor 和 K 个 mask token，每请求为 K + 1 个 token，R 条请求对应 R × (K + 1)。anchor 参与计算，但不作为这 K 个草稿 token 的预测位置。</li>
+        <li><strong>并行草稿示例 B：</strong>假设从 anchor 位置预测第一个草稿 token，输入为 1 个 anchor 加 K − 1 个噪声 token，每请求共 K 个，R 条请求对应 R × K。</li></ul>
+        <p>上述设置以对应 draft 实现支持图捕获为前提。</p>
+      </div>
+      <div class="size-pane" hidden>
+        <h3>混合 batch：先看运行模式</h3>
+        <p>例：动态投机场景下，一条 prefill 请求本步处理 28 个 token，两条 decode 请求在动态投机场景下，本步分别处理 3 个和 1 个 token。实际 token 总数为 <strong>32 个</strong>（28 + 3 + 1），请求数为 3。</p>
+        <div class="table-wrap"><table><thead><tr><th>模式</th><th>如何设置档位</th></tr></thead><tbody>
+          <tr><td><code>FULL</code></td><td>后端支持该混合 batch 时，可匹配 size = 32 的图。若该档位绑定 4 条请求的元数据，则补一条占位信息。若最近档位为 36，还需补 4 个 padding token；这些 token 与请求元数据分别补齐，不一定构成一条 4-token 假请求。</td></tr>
+          <tr><td><code>FULL_DECODE_ONLY</code></td><td>回退为 eager 模式。</td></tr>
+          <tr><td><code>PIECEWISE</code> / <code>FULL_AND_PIECEWISE</code></td><td>混合 batch 使用分段图；档位覆盖 prefill chunk 与 decode 相加后的 token 总数。</td></tr>
+        </tbody></table></div>
+      </div>
+    </div>
+
+    <div class="panel" data-step="4">
+      <h3>1. 图模式一定好吗？</h3>
+      <p><strong>收益取决于整步执行中有多少时间能被图模式优化。</strong>图模式主要减少 CPU 下发开销；若算子计算本身已占据大部分时间，提速就会有限，还需付出启动捕获、显存和流资源的成本。</p>
+      <h3>哪些部分进入图？</h3>
+      <p>本例只捕获 target 和 draft 的 forward，采样与拒绝处理在图外执行。其他实现可能划分不同的边界。</p>
+      <h3>为什么不把所有部分都放进图？</h3>
+      <p><strong>扩大入图范围也会增加开销：</strong>启动时需要额外捕获图，运行时需要保留图资源，并占用显存和流。因此应针对实际瓶颈选择优化方式。例如，一长串小型 vector 算子可能受限于 CPU 下发速度。图模式可减少逐个下发的开销；也可以使用 <strong>Triton 算子融合</strong>，将多个小算子合并为更少的 kernel，同时减少下发次数和中间结果的读写。具体选择应结合性能收益与资源成本。</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const stepInfo = [
+  {
+    title: "为什么需要图模式",
+    subtitle: "单步 decode 通常包含多个小型 kernel，CPU 逐个下发的开销可能超过 NPU 的计算耗时。"
+  },
+  {
+    title: "图的原理",
+    subtitle: "捕获记录算子顺序及 tensor 地址；重放沿用固定地址，更新输入数值。"
+  },
+  {
+    title: "有哪些图",
+    subtitle: "执行方式分为 eager、分段图和整图；配置项分别指定 decode 与混合 batch 的执行方式。"
+  },
+  {
+    title: "档位设置",
+    subtitle: "先确定运行模式，再按 token 数和请求数覆盖常见 batch。"
+  },
+  {
+    title: "其他问题",
+    subtitle: ""
+  }
+];
+
+const phases = [
+  {
+    note: "捕获：记录算子 A 对输入地址 A 的读取，以及后续算子的执行顺序和读写地址。图中仅展示输入与算子链的关系。",
+    steps: [
+      ["按档位准备静态输入 tensor", "每个档位使用固定地址的输入存储，本例长度为 8。捕获完成后，重放仍使用这些地址。"],
+      ["执行 eager 预热", "正式捕获前执行一次 forward，完成运行资源的准备。"],
+      ["启用 ACL 捕获并执行 forward", "使用相同的 forward 和输入 tensor，记录 kernel 的执行顺序及其读写的 tensor 地址。"]
+    ]
+  },
+  {
+    note: "重放：将本步 6 个 token 和 2 个 padding 写入地址 A。算子 A 仍从地址 A 读取输入，后续算子沿用捕获时的执行顺序和地址绑定。",
+    steps: [
+      ["选择已捕获的图", "本例假设可用档位为 8，将 6 个 token 补齐至 8。若已有档位 6，则直接使用；若无法匹配任何档位，则使用 eager。"],
+      ["更新静态输入 tensor", "将本步输入复制至捕获时使用的地址 A。新分配的输入 tensor 不能直接替换图绑定的输入存储。"],
+      ["提交一次 replay", "CPU 提交已捕获的图，NPU 按固定的算子顺序及地址绑定完成 forward。采样在图外执行，不使用 padding 位置的结果。"]
+    ]
+  }
+];
+
+// Shared geometry makes capture boundaries comparable across execution modes.
+function executionFlow(kind) {
+  const arrow = '<span class="execution-arrow" aria-hidden="true">→</span>';
+  const node = (name) => `<div class="execution-node">${name}</div>`;
+  const unit = (name, graph) => `<div class="execution-unit ${graph ? 'graph' : 'eager'}"><div class="unit-label">${graph ? '图内 · replay' : '图外 · CPU 下发'}</div>${node(name)}</div>`;
+  const ops = ['Linear', 'RMSNorm', 'Attention', 'MLP'];
+  if (kind === 'full') return `<div class="execution-flow" role="img" aria-label="整图：Linear、RMSNorm、Attention、MLP 在同一张图内，一次重放"><div class="execution-unit graph"><div class="unit-label">图内 · 一次 replay</div><div class="execution-inner">${ops.map(node).join(arrow)}</div></div></div>`;
+  if (kind === 'piecewise') return `<div class="execution-flow" role="img" aria-label="分段图：Attention 在图外下发，前后计算分别在图内 replay"><div class="execution-unit graph"><div class="unit-label">图内 · replay</div><div class="execution-inner">${ops.slice(0,2).map(node).join(arrow)}</div></div>${arrow}${unit('Attention', false)}${arrow}<div class="execution-unit graph"><div class="unit-label">图内 · replay</div>${node('MLP')}</div></div>`;
+  return `<div class="execution-flow" role="img" aria-label="Eager：Linear、RMSNorm、Attention、MLP 都在图外由 CPU 下发">${ops.map((name) => unit(name, false)).join(arrow)}</div>`;
+}
+const modes = [
+  {
+    html: `<div class="mode-board"><div class="mode-board-title"><strong>Eager · NONE</strong><span>算子逐个下发</span></div>${executionFlow('eager')}</div>`,
+    text: "Eager 不使用图，CPU 逐个下发每个算子。"
+  },
+  {
+    html: `<div class="mode-board"><div class="mode-board-title"><strong>分段图 · PIECEWISE</strong><span>Attention 处断开</span></div>${executionFlow('piecewise')}</div>`,
+    text: "Attention 通常单独放在图外下发，前后的计算各自形成子图。每张图占用一个流；两层模型从每层 Attention 处断开，通常是 3 个流。"
+  },
+  {
+    html: `<div class="mode-board"><div class="mode-board-title"><strong>整图</strong><span>完整 forward，一次 replay</span></div>${executionFlow('full')}</div>`,
+    text: "整图把完整 forward 捕获为一张图，一次 replay 提交全部计算；Attention 也必须支持图捕获。"
+  }
+];
+
+let currentPhase = 0;
+let currentMode = 0;
+
+function showPhase(phase) {
+  currentPhase = phase;
+  const spec = phases[phase];
+  document.getElementById("phaseNote").textContent = spec.note;
+  document.getElementById("colCapture").classList.toggle("active", phase === 0);
+  document.getElementById("colReplay").classList.toggle("active", phase === 1);
+  document.getElementById("phaseBtn0").classList.toggle("active", phase === 0);
+  document.getElementById("phaseBtn1").classList.toggle("active", phase === 1);
+  document.getElementById("phaseBtn0").setAttribute("aria-selected", phase === 0 ? "true" : "false");
+  document.getElementById("phaseBtn1").setAttribute("aria-selected", phase === 1 ? "true" : "false");
+  document.getElementById("phaseSteps").innerHTML = spec.steps.map((step, i) => `
+    <div class="step${phase === 1 && i === spec.steps.length - 1 ? " graph" : ""}">
+      <div class="step-rail"><div class="step-num">${i + 1}</div><div class="step-line"></div></div>
+      <div class="step-body"><h3>${step[0]}</h3><p>${step[1]}</p></div>
+    </div>`).join("");
+}
+
+function showSizeTab(index) {
+  document.querySelectorAll('.size-pane').forEach((pane, i) => { pane.hidden = i !== index; });
+  document.querySelectorAll('[aria-label="档位设置子栏"] button').forEach((button, i) => {
+    button.classList.toggle('active', i === index);
+    button.setAttribute('aria-pressed', String(i === index));
+  });
+}
+
+function showMode(mode) {
+  currentMode = mode;
+  document.getElementById("modePipe").innerHTML = modes[mode].html;
+  document.getElementById("modeText").textContent = modes[mode].text;
+  document.getElementById("piecewiseDetails").style.display = mode === 1 ? "block" : "none";
+  for (let i = 0; i < 3; i++) {
+    document.getElementById("modeBtn" + i).classList.toggle("active", i === mode);
+    document.getElementById("modeBtn" + i).setAttribute("aria-pressed", i === mode ? "true" : "false");
+  }
+}
+
+function showStep(step) {
+  document.getElementById("stepDescription").textContent = stepInfo[step].title;
+  document.getElementById("stepSubtitle").textContent = stepInfo[step].subtitle;
+  document.querySelectorAll(".panel").forEach((panel, i) => {
+    panel.classList.toggle("active", i === step);
+  });
+  document.querySelectorAll(".step-controls .step-btn").forEach((btn, i) => {
+    btn.classList.toggle("active", i === step);
+  });
+  if (step === 1) showPhase(currentPhase);
+  if (step === 2) showMode(currentMode);
+  window.scrollTo(0, 0);
+}
+
+showPhase(0);
+showMode(0);
+showStep(0);
+</script>
+</body>
+</html>
