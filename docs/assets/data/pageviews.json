@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-18T03:46:23+08:00",
+  "updated_at": "2026-12-19T03:47:15+08:00",
   "pages": {
     "/": 1,
     "/02-ai-workloads/ai-fundamentals/": 5,
-    "/aikg/": 267,
+    "/aikg/": 268,
     "/aikg/01-getting-started/": 35,
     "/aikg/02-ai-workloads/": 26,
     "/aikg/02-ai-workloads/ai-fundamentals/": 32,
@@ -20,7 +20,7 @@
     "/aikg/03-inference-systems/distributed-inference/": 6,
     "/aikg/03-inference-systems/ep-size-large-small-ep/": 15,
     "/aikg/03-inference-systems/kv-cache/": 10,
-    "/aikg/03-inference-systems/metrics/": 5,
+    "/aikg/03-inference-systems/metrics/": 6,
     "/aikg/03-inference-systems/moe-inference-optimization/": 6,
     "/aikg/03-inference-systems/paged-attention/": 2,
     "/aikg/03-inference-systems/prefill-decode-disaggregation/": 6,
