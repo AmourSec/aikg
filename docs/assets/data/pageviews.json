@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-21T03:22:00+08:00",
+  "updated_at": "2026-12-22T06:39:36+08:00",
   "pages": {
     "/": 1,
     "/02-ai-workloads/ai-fundamentals/": 5,
@@ -93,7 +93,7 @@
     "/aikg/12-hardware-basics/ascend-npu-models/": 12,
     "/aikg/12-hardware-basics/cann-stack/": 5,
     "/aikg/12-hardware-basics/gpu-architecture-basics/": 36,
-    "/aikg/12-hardware-basics/gpu-npu-comparison/": 7,
+    "/aikg/12-hardware-basics/gpu-npu-comparison/": 8,
     "/aikg/12-hardware-basics/npu-basics/": 37,
     "/aikg/13-contribution-leaderboard/": 2,
     "/aikg/13-contribution-leaderboard/maintenance/": 1,
