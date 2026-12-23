@@ -4,7 +4,7 @@ description: 每日更新的贡献者浏览量、贡献文章数和文章浏览�
 status: reviewed
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # 贡献排行榜
@@ -13,11 +13,11 @@ updated: 2026-12-23
 
 查看贡献者浏览量、贡献文章数和热门文章三张每日榜单。
 
-榜单更新：**2026-12-23**（UTC+8）。每天 23:17 自动更新，任务执行可能略有延迟。
+榜单更新：**2026-12-24**（UTC+8）。每天 23:17 自动更新，任务执行可能略有延迟。
 
-统计范围：**110 篇文章** · **1 位贡献者** · **521 次累计浏览**。
+统计范围：**110 篇文章** · **1 位贡献者** · **553 次累计浏览**。
 
-浏览量快照最近变更：2026-12-23 04:53:04（UTC+8）；浏览量未变化时保留该时间。
+浏览量快照最近变更：2026-12-24 04:44:42（UTC+8）；浏览量未变化时保留该时间。
 
 ## 贡献者浏览量排行榜 Top 10
 
@@ -25,7 +25,7 @@ updated: 2026-12-23
 
 | 排名 | 贡献者 | 文章数 | 累计浏览量 |
 | ---: | --- | ---: | ---: |
-| 1 | alan | 110 | 521 |
+| 1 | alan | 110 | 553 |
 
 目前共有 1 位贡献者，按实际人数展示。
 
@@ -45,16 +45,16 @@ updated: 2026-12-23
 
 | 排名 | 文章 | 作者 | 累计浏览量 |
 | ---: | --- | --- | ---: |
-| 1 | [AI 基础概念](02-ai-workloads/ai-fundamentals.md) | alan | 37 |
-| 2 | [NPU 架构基础](12-hardware-basics/npu-basics.md) | alan | 37 |
+| 1 | [NPU 架构基础](12-hardware-basics/npu-basics.md) | alan | 40 |
+| 2 | [AI 基础概念](02-ai-workloads/ai-fundamentals.md) | alan | 38 |
 | 3 | [GPU 架构基础](12-hardware-basics/gpu-architecture-basics.md) | alan | 36 |
 | 4 | [Ascend 910 系列平台要点](12-hardware-basics/ascend-910-series.md) | alan | 25 |
 | 5 | [Transformer 流程与原理](02-ai-workloads/transformer.md) | alan | 22 |
 | 6 | [训练过程与原理](02-ai-workloads/training-primer.md) | alan | 20 |
-| 7 | [EP Size 与大 EP / 小 EP](03-inference-systems/ep-size-large-small-ep.md) | alan | 15 |
-| 8 | [Ascend 950 系列平台要点](12-hardware-basics/ascend-950-series.md) | alan | 15 |
-| 9 | [多模态原理](02-ai-workloads/multimodal-primer.md) | alan | 14 |
-| 10 | [Ascend 型号、SocVersion 与 NpuArch](12-hardware-basics/ascend-npu-models.md) | alan | 13 |
+| 7 | [Ascend 950 系列平台要点](12-hardware-basics/ascend-950-series.md) | alan | 17 |
+| 8 | [EP Size 与大 EP / 小 EP](03-inference-systems/ep-size-large-small-ep.md) | alan | 15 |
+| 9 | [Ascend 型号、SocVersion 与 NpuArch](12-hardware-basics/ascend-npu-models.md) | alan | 15 |
+| 10 | [多模态原理](02-ai-workloads/multimodal-primer.md) | alan | 14 |
 
 ## 统计口径
 
