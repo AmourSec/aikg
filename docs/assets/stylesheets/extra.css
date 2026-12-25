@@ -12,6 +12,17 @@
   color: inherit;
 }
 
+[data-md-toggle="search"]:not(:checked) ~ .md-header .md-search-result__list,
+.md-search-result__icon {
+  display: none;
+}
+
+.md-search-result .md-typeset h1 mark {
+  background-color: var(--md-accent-fg-color--transparent);
+  color: var(--md-typeset-a-color);
+  font-weight: 700;
+}
+
 .page-views {
   margin: -0.4rem 0 1.25rem;
   color: var(--md-default-fg-color--light);

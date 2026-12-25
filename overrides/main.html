@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+
+{% block config %}
+  {# Keep Material's versioned worker URL alongside our result adapter. #}
+  {{ super() | replace("workers/search.", "workers/aikg-search.js?search.") }}
+{% endblock %}

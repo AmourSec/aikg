@@ -7,6 +7,7 @@ dev_addr: 127.0.0.1:8801
 extra_css:
   - assets/stylesheets/extra.css
 extra_javascript:
+  - assets/javascripts/search-results.js
   - assets/javascripts/analytics.js
   - assets/javascripts/pageviews.js
 theme:
