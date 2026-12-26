@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSA（DeepSeek Sparse Attention）</title>
+<style>
+:root {
+  --surface-1:      #fcfcfb;
+  --surface-2:      #f9f9f7;
+  --text-primary:   #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted:     #898781;
+  --gridline:       #e1e0d9;
+  --baseline:       #c3c2b7;
+  --border:         rgba(11,11,11,0.10);
+
+  --blue:           #2a78d6;
+  --blue-100:       #cde2fb;
+  --blue-200:       #9ec5f4;
+  --blue-300:       #6da7ec;
+  --blue-600:       #184f95;
+
+  --violet:         #4a3aa7;
+  --violet-100:     #e7e5f6;
+
+  --yellow:         #eda100;
+  --yellow-100:     #fef2cd;
+  --yellow-600:     #8a5d00;
+
+  --good:           #0ca30c;
+  --good-bg:        #d4f0d4;
+  --critical:       #d03b3b;
+  --critical-bg:    #fad9d9;
+
+  --radius: 8px;
+  --radius-sm: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-1:      #1a1a19;
+    --surface-2:      #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+
+    --blue:           #3987e5;
+    --blue-100:       #1a3152;
+    --blue-200:       #1e3e64;
+    --blue-300:       #2a78d6;
+    --blue-600:       #9ec5f4;
+
+    --violet:         #9085e9;
+    --violet-100:     #25223d;
+
+    --yellow:         #c98500;
+    --yellow-100:     #3d2e14;
+    --yellow-600:     #f5c75a;
+
+    --good:           #0ca30c;
+    --good-bg:        #1a3018;
+    --critical:       #e66767;
+    --critical-bg:    #3d1a1a;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: auto; }
+
+body {
+  font-size: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 30px 20px 64px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container { max-width: 960px; width: 100%; min-width: 0; }
+
+.header { text-align: center; margin-bottom: 18px; }
+.header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.header p {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin-top: 10px;
+  line-height: 1.75;
+}
+
+.step-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+.step-btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.step-btn:hover { border-color: var(--blue); color: var(--blue); }
+.step-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+.card {
+  background: var(--surface-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 24px 26px;
+  margin-bottom: 24px;
+}
+.panel { display: none; }
+.panel.active { display: block; }
+
+h3 { font-size: 16px; font-weight: 650; margin: 24px 0 10px; }
+p, li { font-size: 16px; line-height: 1.8; color: var(--text-secondary); }
+p + p { margin-top: 12px; }
+ul, ol { padding-left: 20px; }
+li + li { margin-top: 8px; }
+strong { color: var(--text-primary); font-weight: 650; }
+code {
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  font-size: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+:root {
+  color-scheme:light; --green:#10643f; --fresh:#e2f4e8; --mint:#78bd95;
+  --ink-v:var(--violet); --mute:#6b6963; --wire:#98978f;
+  --pale:color-mix(in srgb,var(--blue-100) 44%,var(--surface-1));
+  --lav:color-mix(in srgb,var(--violet-100) 62%,var(--surface-1));
+}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--green:#9ce1b6;--fresh:#153725;--mint:#337656;--ink-v:#bab0ff;--mute:#b3b2a9;--wire:#807f79}
+}
+[hidden]{display:none!important}
+button,input,select,summary{font:inherit;cursor:pointer;touch-action:manipulation}
+button,select{color:var(--text-primary);background:var(--surface-1);border:1px solid var(--border);border-radius:4px}
+button:hover,select:hover{border-color:var(--blue);color:var(--blue-600)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.step-btn.active{background:#266fc7;border-color:#266fc7}
+a{color:var(--blue-600);text-underline-offset:3px}
+h2{font-size:18px;line-height:1.5;font-weight:670;text-wrap:balance}
+h3{font-size:16px;line-height:1.6;margin:20px 0 10px}
+p{line-height:1.7}
+p+p{margin-top:8px}
+h2+p,.intro{margin:7px 0 14px;font-size:15px}
+sub,sup{font-size:.77em;line-height:0}
+.card{font-variant-numeric:tabular-nums}
+.note,.tiny,figcaption,.note li{font-size:14px;line-height:1.65;color:var(--text-secondary)}
+.tiny,figcaption{font-size:13px}
+small{font:inherit;font-size:13px}
+b,strong{font-weight:650}
+code{overflow-wrap:anywhere;font-size:13px}
+.eyeline,.controls,.headrow,.legend,.match,.choice,.result,.each,.tune,.tagrow,.length{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.headrow,.eyeline,.tune,.length{justify-content:space-between}
+.controls,.choice{gap:6px}
+.controls button,select,.choice button,.mini{padding:6px 12px;font-size:14px;line-height:1.4}
+.controls [aria-pressed=true],.choice [aria-pressed=true]{color:var(--blue-600);background:var(--blue-100);border-color:var(--blue-300);font-weight:600}
+.legend{font-size:13px;gap:6px 16px;color:var(--text-secondary)}
+.legend i{display:inline-block;width:11px;height:11px;border:1px solid;border-radius:3px;margin-right:6px;vertical-align:0}
+.case,.rule,.board,.panel details[open]{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:14px 16px;margin:14px 0}
+.panel details[open]{padding:10px 14px}
+.panel details[open] summary{color:var(--text-primary);margin-bottom:8px}
+.panel details,footer{color:var(--text-secondary);font-size:14px;line-height:1.75;margin-top:14px}
+.panel>:last-child{margin-bottom:0}
+.references{padding:0 4px}
+.references li,.references p{font-size:13px}
+.references ul{margin:10px 0}
+.references li+li{margin-top:5px}
+.rule{display:flex;gap:9px 30px;justify-content:center;align-items:center;padding:11px 16px}
+.rule math{font-size:20px;margin:0;flex-shrink:0}
+.rule .tiny{padding-left:22px;border-left:1px solid var(--gridline)}
+.rule .tiny b{color:var(--text-primary)}
+.hint{font-size:14px;line-height:1.7;color:var(--text-secondary);margin:10px 0 4px}
+.bullet{display:inline-block;background:var(--blue);width:8px;height:8px;border-radius:50%;margin-right:8px}
+.rail{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:10px;position:relative;margin:16px 0}
+.rail:before{content:"";position:absolute;left:11.5px;top:20px;bottom:-18px;width:1px;background:var(--gridline)}
+.rail.last:before{display:none}
+.marker{position:relative;display:grid;place-items:center;align-self:start;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:650;color:var(--blue-600);background:var(--blue-100)}
+.rail h3,.eyeline h3,.case h3{margin:0;line-height:1.5;font-size:16px}
+.eyeline{min-height:24px;font-size:14px;margin-bottom:9px}
+.center{text-align:center}
+.board{padding:12px;margin:8px 0}
+.qink{color:var(--blue-600)}
+.kink{color:var(--ink-v)}
+.wink{color:var(--yellow-600)}
+.gink{color:var(--green)}
+.box,.tcell,.tile,.node,.seg,.pill,.lcell{display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid var(--gridline);border-radius:4px;min-width:0;color:var(--text-secondary);background:var(--surface-1);font-size:14px;line-height:1.45}
+.box,.tcell,.tile,.pill{min-height:30px;padding:4px 6px}
+.tile,.node{flex-direction:column;gap:3px}
+.q,.row-q .focus{background:var(--blue-100);color:var(--blue-600);border-color:var(--blue-300)}
+.k{background:var(--violet-100);color:var(--ink-v);border-color:var(--violet)}
+.w,.row-w .focus{background:var(--yellow-100);color:var(--yellow-600);border-color:var(--yellow)}
+.g{background:var(--fresh);color:var(--green);border-color:var(--mint)}
+.off{color:var(--mute);background:var(--surface-2);border-color:var(--baseline);border-style:dashed}
+.pick{box-shadow:inset 0 0 0 1px currentColor;font-weight:650}
+.pill{font-weight:600;min-width:50px;min-height:29px;padding:3px 9px}
+.pill small{margin-left:6px}
+.tgrid{display:grid;grid-template-columns:104px repeat(var(--n,4),minmax(0,1fr));gap:5px 8px;align-items:stretch;font-variant-numeric:tabular-nums}
+.trow{display:contents}
+.rlabel{display:flex;align-items:center;font-size:13px;line-height:1.35;font-weight:600}
+.rlabel small{font-size:12px;font-weight:400;color:var(--text-secondary);margin-left:4px}
+.tcell small{margin-left:6px}
+.tcell b{margin:0 2px}
+.tcell{font-size:14px;line-height:1.36}
+.tcell.tap{font-weight:650;min-height:33px}
+.tcell.tap:hover,.layer:hover{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.row-k .tcell:not(.off):not(.k){color:var(--ink-v);background:var(--lav);border-color:transparent}
+.row-q .tcell:not(.focus):not(.off){background:var(--pale);border-color:transparent}
+.tune{margin-top:9px;gap:8px 18px}
+.tune label{display:flex;flex:1;align-items:center;gap:8px;font-size:14px;min-width:120px;color:var(--yellow-600);white-space:nowrap}
+.tune output{font-weight:650;min-width:33px}
+.tune input{min-width:0;width:100%;accent-color:var(--yellow-600);height:24px}
+.tune .mini{padding:4px 10px;font-size:13px}
+.tap[aria-pressed=true]{font-weight:650;box-shadow:inset 0 0 0 1px currentColor}
+.duet{display:grid;grid-template-columns:minmax(0,1fr) 44px 93px;align-items:center}
+.track{display:grid;grid-template-columns:1.15fr 18px 1.15fr 24px 1fr 24px 1fr 18px 1fr 24px 1fr;align-items:center;gap:2px;font-size:13px}
+.track+.track{margin-top:7px}
+.track .tile{padding:6px 2px;min-height:56px;gap:1px}
+.tile small,.node small{font-size:12px;line-height:1.5;font-weight:400}
+.op{font-size:17px;color:var(--mute);text-align:center}
+.merge{width:100%;height:100%;display:block;color:var(--wire)}
+.sum{min-height:82px;padding:8px 0}
+.sum b{font-size:20px}
+.calc{font-size:14px;padding-top:7px;color:var(--text-secondary);line-height:1.7}
+.calc>span{display:inline-block}
+.layerzone{padding:13px 14px;background:var(--surface-2);border:1px solid var(--border);border-radius:5px;margin-top:12px}
+.layerzone .legend{margin-bottom:9px}
+.layers{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:4px}
+.stack+.stack{margin-top:10px}
+.stack .tiny{margin-bottom:4px}
+.layer{font-size:13px;line-height:1.4;height:29px;padding:0;min-width:0;position:relative;font-variant-numeric:tabular-nums}
+.layer[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px currentColor;font-weight:750}
+.layer[aria-pressed=true]:after{content:"";position:absolute;bottom:2px;left:calc(50% - 4px);width:8px;height:2px;background:currentColor;border-radius:2px}
+.layerzone .hint{margin-bottom:0}
+.length{font-size:14px;margin:14px 0 10px;color:var(--text-secondary);line-height:1.6}
+.length label{display:flex;gap:6px;align-items:center}
+.length select{font-size:13px;padding:5px 8px}
+.flow{display:flex;align-items:stretch;gap:6px;margin:9px 0}
+.flow>.op{display:grid;place-items:center;width:20px;flex:none;line-height:1.2}
+.flow .node{flex:1;min-width:0}
+.node{padding:9px 6px;font-size:14px;line-height:1.45}
+.node small{font-size:13px}
+.dual{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.connector{height:28px;display:block;width:100%;color:var(--wire)}
+.result{gap:7px;line-height:1.65;margin:10px 0;color:var(--text-secondary);font-size:14px}
+.result.final{padding:11px 13px;border:1px solid var(--border);background:var(--surface-2);border-radius:5px;margin-bottom:0}
+.spread{display:grid;grid-template-columns:repeat(var(--count,4),minmax(0,1fr));gap:7px}
+.group{display:flex;gap:3px;justify-content:center;text-align:center;padding:5px 4px;align-items:center;font-size:13px;min-width:0;border-radius:4px;color:var(--text-secondary);background:var(--surface-2);border:1px solid var(--gridline)}
+.group span{font-size:13px;flex:1;min-width:0;border-radius:3px;background:var(--surface-1);line-height:1.6}
+.group span.recent{background:var(--yellow-100);color:var(--yellow-600);font-weight:650}
+.spread .box,.spread .tile{font-size:14px}
+.spread+.spread{margin-top:6px}
+.strip{display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.block{display:flex;gap:3px;padding:4px;border:1px solid var(--gridline);border-radius:4px;flex-wrap:wrap}
+.block.kept{background:var(--pale);border-color:var(--blue-300)}
+.block>span{width:100%;text-align:center;font-weight:600;font-size:13px;padding:1px 0 2px}
+.block>.tile{flex:1;padding-inline:1px;font-size:13px}
+.chiprow{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.label{color:var(--text-secondary);font-size:13px;line-height:1.5;margin:9px 0 6px}
+.miniHead{font-weight:650}
+.dual .node small{font-size:13px}
+.sharing{display:grid;grid-template-columns:95px 1.4fr 1.1fr 1.2fr;gap:6px;align-items:stretch}
+.sharing .box{padding:7px 4px;flex-direction:column;font-size:14px}
+.sharing .head{font-size:13px;align-self:end;text-align:center;color:var(--text-secondary);padding:4px 2px}
+.sharing .now{border-width:2px;border-color:var(--blue);font-weight:650;background:var(--pale);color:var(--blue-600)}
+.sharing .box small{font-size:12px;display:block;margin-top:3px}
+.sr{width:1px;height:1px;clip:rect(0,0,0,0);position:absolute;overflow:hidden;white-space:nowrap}
+.math{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:18px;line-height:1.6}
+.viewtitle{font-size:14px;font-weight:600;line-height:1.6}
+.pseudocode{display:block;white-space:pre-wrap;line-height:1.75;margin:9px 0;padding:10px 12px}
+.tight{margin:6px 0}
+@media(max-width:850px){
+  .step-btn{font-size:15px;padding:8px 12px}
+  .track{grid-template-columns:1.1fr 14px 1.1fr 16px .85fr 16px .88fr 14px .8fr 16px .9fr}
+  .duet{grid-template-columns:minmax(0,1fr) 32px 74px}
+  .tgrid{column-gap:5px}
+  .card{padding:20px 16px}
+}
+@media(max-width:735px){
+  body{padding:23px 12px 48px}
+  .header h1{font-size:clamp(18px,5.4vw,24px)}
+  .step-controls{display:grid;grid-template-columns:1fr 1fr;max-width:490px;margin-inline:auto;gap:6px;margin-bottom:17px}
+  .step-btn{font-size:14px;padding:9px 4px}
+  .rail{display:block}
+  .rail:before{display:none}
+  .rail .marker{float:left;margin-right:7px;width:22px;height:22px}
+  .rail .eyeline{display:block}
+  .rail .eyeline .controls,.rail .eyeline>.tiny{margin-top:7px;display:flex}
+  .rule{display:grid;justify-items:center;gap:8px}
+  .rule .tiny{border:0;padding:0}
+  .tgrid{grid-template-columns:78px repeat(var(--n,4),minmax(0,1fr))}
+  .tcell,.box,.tile{font-size:13px;padding:4px 2px}
+  .rlabel small{display:none}
+  .duet{grid-template-columns:1fr}
+  .merge{display:none}
+  .sum{min-height:35px;flex-direction:row;gap:10px;margin-top:6px;padding:5px}
+  .sum b{font-size:16px}
+  .layers{grid-template-columns:repeat(var(--narrow,10),minmax(0,1fr))}
+  .layer{height:32px}
+  .layerzone,.case,.board,.rule{padding:11px}
+  .sharing{grid-template-columns:65px 1.2fr 1fr 1fr;gap:4px}
+  .sharing .box{font-size:13px}
+  .flow{gap:3px}
+  .flow .node{font-size:13px;padding-inline:3px}
+  .flow .op{width:16px}
+  .block{gap:2px;padding:3px}
+  .spread{gap:4px}
+}
+@media(max-width:560px){
+  h2{font-size:17px}
+  h3,.rail h3{font-size:15px}
+  .card{padding:17px 12px}
+  .tgrid{grid-template-columns:52px repeat(var(--n,4),minmax(0,1fr));gap:4px}
+  .tcell{font-size:13px;flex-wrap:wrap;padding:4px 0;line-height:1.45}
+  .tcell small{display:none}
+  .rlabel,.tiny,.node small,.dual .node small,.tcell small,.layer,.box,.tile{font-size:12px}
+  .tune label{min-width:100%}
+  .tune{gap:5px}
+  .rule math{font-size:17px}
+  .controls button,.mini,.choice button{font-size:13px;padding:6px 8px}
+  .case,.board,.layerzone,.panel details[open]{padding:10px 8px}
+  .track{grid-template-columns:1fr 12px 1fr 16px 1fr;gap:3px}
+  .track .tile{min-height:48px;padding:4px 1px;font-size:13px}
+  .track .op.turn{display:none}
+  .track+.track{margin-top:8px;border-top:1px solid var(--gridline);padding-top:8px}
+  .flow{flex-direction:column;align-items:stretch;gap:3px}
+  .flow>.op{align-self:center;transform:rotate(90deg);height:16px}
+  .flow .node{flex:auto;padding:6px 4px}
+  .spread .tile,.spread .box,.group,.group span{font-size:12px}
+  .group{padding:3px 1px;gap:1px;flex-wrap:wrap}
+  .group span{flex:1 0 40%;line-height:1.45}
+  .dual{gap:6px}
+  .strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .block{padding:5px}
+  .sharing .box,.sharing .head{font-size:12px}
+  .sharing .box{padding:5px 1px;overflow-wrap:anywhere}
+  .sharing{grid-template-columns:52px 1fr 1fr 1.06fr}
+  .legend{gap:5px 10px}
+  .length{gap:5px}
+  .result .pill{font-size:12px;padding:4px;min-width:32px}
+  .layerzone .legend{font-size:12px}
+  .layers{gap:3px}
+  .node{font-size:13px}
+  .tcell.long{font-size:12px;letter-spacing:-.4px}
+  .dual .node{padding:7px 3px}
+  .answerTag{flex-basis:100%}
+}
+@media(max-width:380px){
+  .layerzone{padding:8px 4px}
+  .layer{font-size:12px}
+  .rule math{font-size:15px}
+  .tcell{font-size:12px}
+  .step-btn{font-size:13px}
+  .tgrid{grid-template-columns:44px repeat(var(--n,4),minmax(0,1fr));gap:4px 3px}
+  .board{padding:9px 6px}
+  .sharing{grid-template-columns:54px 1fr 1fr 1fr;gap:3px}
+  .sharing .box small{font-size:11px}
+  .sharing .head{text-wrap:balance}
+  .tcell.long{font-size:11px;letter-spacing:-.4px}
+}
+@media(pointer:coarse){.layer{min-height:36px}.tcell.tap,.step-btn,.controls button,select,.choice button,.mini{min-height:40px}.tune input{height:32px}}
+.article-link {display:inline-block; font-size:14px; margin-bottom:16px; color:var(--blue-600); text-decoration:underline;}
+.container { min-width:0; }
+@media (max-width:600px) {
+  body {padding:12px;}
+  .card {padding:12px;}
+  .step-controls {flex-wrap:wrap;}
+  .panel, .sub-panel, .compare-case {min-width:0; overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+<main class="container">
+  <a class="article-link" href="../../05-kernels-compilers/deepseek-sparse-attention/">← 返回知识库正文</a>
+<header class="header"><h1>DSA（DeepSeek Sparse Attention）</h1></header>
+<nav class="step-controls" role="tablist" aria-label="选择模型">
+  <button type="button" id="tab-0" class="step-btn active" role="tab" aria-controls="panel-0" aria-selected="true" tabindex="0">① DeepSeek-V3.2</button>
+  <button type="button" id="tab-1" class="step-btn" role="tab" aria-controls="panel-1" aria-selected="false" tabindex="-1">② DeepSeek-V4</button>
+  <button type="button" id="tab-2" class="step-btn" role="tab" aria-controls="panel-2" aria-selected="false" tabindex="-1">③ DeepSeek-V4.1</button>
+  <button type="button" id="tab-3" class="step-btn" role="tab" aria-controls="panel-3" aria-selected="false" tabindex="-1">④ GLM-5.3</button>
+</nav>
+<div class="card">
+<section id="panel-0" class="panel active" role="tabpanel" aria-labelledby="tab-0">
+  <h2>Lightning Indexer 如何从一串 token 中选出位置？</h2>
+  <p>DSA 用索引器为查询 t 能看到的每个位置 s 打分，再把 Top-K 下标交给主注意力读取键值（KV）。V3.2 的索引器有 <strong>64 个头</strong>，每头 128 维，最多选 <strong>2,048 个 token</strong>。</p>
+  <div class="rule">
+    <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="I 下标 t s 等于 j 从 1 到 H 求和，头权重 w 下标 t j 乘以查询向量和键向量点积的 ReLU">
+          <msub><mi>I</mi><mrow><mi>t</mi><mo>,</mo><mi>s</mi></mrow></msub>
+          <mo>=</mo>
+          <munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>H</mi></munderover>
+          <msub><mi>w</mi><mrow><mi>t</mi><mo>,</mo><mi>j</mi></mrow></msub>
+          <mo>⋅</mo><mi mathvariant="normal">ReLU</mi><mrow><mo>(</mo>
+          <msub><mi mathvariant="bold">q</mi><mrow><mi>t</mi><mo>,</mo><mi>j</mi></mrow></msub>
+          <mo>⋅</mo><msub><mi mathvariant="bold">k</mi><mi>s</mi></msub><mo>)</mo></mrow>
+        </math>
+    <div class="tiny"><b>同一查询提供 H 个 q、H 个权重 w。</b><br>每个候选位置提供 1 个 k，供 H 个头共用。<br>每头先做点积，ReLU 将负值归零，再乘 w 并求和。</div>
+  </div>
+  <div class="rail"><span class="marker">1</span><div>
+    <div class="eyeline"><h3>选查询 token，再选一个索引键 K</h3><span class="tiny">教学数据 · H = 2，每头 2 维</span></div>
+    <div id="tokens" class="tgrid"></div>
+    <div class="tune">
+      <label>权重 w₁ <input type="range" id="w1" aria-label="第一个头的权重" min="-1" max="1" step="0.1" value="0.8"><output id="o1" for="w1">0.8</output></label>
+      <label>权重 w₂ <input type="range" id="w2" aria-label="第二个头的权重" min="-1" max="1" step="0.1" value="0.6"><output id="o2" for="w2">0.6</output></label>
+      <button class="mini" id="reset" type="button">恢复默认</button>
+    </div>
+  </div></div>
+  <div class="rail"><span class="marker">2</span><div>
+    <div class="eyeline"><h3 id="pair-title"></h3><span class="tiny">同一头的 w 用于全部可见位置</span></div>
+    <div id="pair-path"></div>
+  </div></div>
+  <div class="rail last"><span class="marker">3</span><div>
+    <div class="eyeline"><h3>对所有可见位置打分，沿序列取一次 Top-K</h3>
+      <label class="controls">Top-K <select id="budget"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    </div>
+    <div id="all-scores"></div>
+    <div id="v32-result" aria-live="polite"></div>
+  </div></div>
+  <details><summary>投影图 · 实际模型的 Q、K、w 从哪里来？</summary>
+    <div class="flow"><div class="node"><span>隐藏状态 x<sub>t</sub> [7168]</span></div><span class="op">→</span><div class="node">低秩查询 [1536]<small>复用主注意力的降维结果</small></div><span class="op">→</span><div class="node q">索引 Q [64, 128]<small>经索引器的 wq_b 投影</small></div></div>
+    <div class="flow"><div class="node"><span>隐藏状态 x<sub>s</sub> [7168]</span></div><span class="op">→</span><div class="node">wk 投影 + LayerNorm</div><span class="op">→</span><div class="node k">索引 k [128]<small>每个位置缓存一份</small></div></div>
+    <div class="flow"><div class="node"><span>隐藏状态 x<sub>t</sub> [7168]</span></div><span class="op">→</span><div class="node">weights_proj 投影 + 缩放</div><span class="op">→</span><div class="node w">头权重 w [64]<small>可取负数，无需归一化</small></div></div>
+    <div id="v32-scale"></div>
+    <p class="note">索引 Q 和 K 各有 64 维使用旋转位置编码（RoPE）。官方代码再做归一化 Hadamard 变换和 FP8 量化。上图从投影和位置编码后的向量开始，将公共缩放并入 w，忽略量化误差。</p>
+    <code class="pseudocode"># 一个查询，L 个可见位置，Q[H,d]、K[L,d]、w[H]
+dot = Q @ K.T
+score = (dot.relu() * w[:, None]).sum(dim=0)
+ids = score.topk(min(2048, L)).indices</code>
+  </details>
+  <details><summary>选出下标后，主注意力怎样使用它们？</summary>
+    <div id="main-mla"></div>
+    <p class="note">V3.2 的多头潜在注意力（MLA）有 128 个主注意力头，共用入选位置。每个头独立算分并用 Softmax 归一化。例中主注意力分数为假设值。未入选的键值（KV）仍然保留，后续查询可以重新选中。</p>
+  </details>
+  <details><summary>Indexer 如何学会选位置？</summary>
+    <div class="flow"><div class="node">稠密注意力各头权重</div><span class="op">→</span><div class="node">跨头求和、沿位置归一化</div><span class="op">→</span><div class="node g">目标分布 p</div></div>
+    <p class="note">预热时冻结主模型，用 KL 散度让 Softmax(I) 接近 p。稀疏训练时仅在入选位置对齐，主模型与索引器分别用各自的损失更新。推理时直接对索引分数取 Top-K。</p>
+  </details>
+</section>
+<section id="panel-1" class="panel" role="tabpanel" aria-labelledby="tab-1" hidden>
+  <div class="headrow"><h2>V4 · 先压缩，再决定读哪些条目</h2>
+    <div class="choice" aria-label="V4 版本" role="group"><button type="button" data-ver="0" aria-pressed="true">Flash</button><button type="button" data-ver="1" aria-pressed="false">Pro</button></div>
+  </div>
+  <p class="intro">每层都保留最近 128 个原始位置的滑动窗口（SWA）。有全局分支时，<strong>CSA 用索引器选压缩条目，HCA 读取全部可见的压缩条目</strong>。两路条目一起参与主注意力。</p>
+  <div id="map4" class="layerzone"></div>
+  <div id="v4-diagram"></div>
+  <details><summary>压缩器如何把多条向量合成一条？</summary>
+    <p class="note">每个通道单独归一化。以 CSA 的一个通道为例，当前位置组和前一组使用不同的投影。下图给出加上位置偏置后的一组假设门控值。</p>
+    <div class="flow"><div class="node">前一组 4 项<small>数值 1、1、1、1<br>门控值均为 0</small></div><span class="op">+</span><div class="node">当前组 4 项<small>数值 5、5、5、5<br>门控值均为 ln 3</small></div><span class="op">→</span><div class="node q">对 8 项做 Softmax<small>前组每项 1/16<br>本组每项 3/16</small></div><span class="op">→</span><div class="node g">加权和为 4<small>4 × 1/16 + 20 × 3/16</small></div></div>
+    <p class="note">上例展示池化这一步。主 KV 和索引 K 分别学习各自的投影与门控参数，再分别归一化、加入位置信息。</p>
+  </details>
+</section>
+<section id="panel-2" class="panel" role="tabpanel" aria-labelledby="tab-2" hidden>
+  <h2>V4.1-Flash · 哪些层建缓存，哪些层重选位置？</h2>
+  <p class="intro">压缩稀疏注意力 CSA2 分开复用两种数据，<strong>全局 KV 和索引 K</strong> 来自最近的 Full 层，<strong>入选下标</strong>来自最近一次 Full 或 Reindex。每一层都计算自己的主查询和滑窗 KV。</p>
+  <div id="map41" class="layerzone"></div>
+  <div id="v41-diagram"></div>
+  <details><summary>为什么第 20 层要额外选 2,048 个块？</summary>
+    <p class="note">第 20 层为本层选最多 512 个位置，同时把全局位置按每 8 个一块分组。以块内最高分作为块分，保留最多 2,048 个块，供后续重选层使用。官方参考代码优先保留最新的可见块，尾块只纳入当前可见的位置。</p>
+    <p class="note">论文用候选池限定后续搜索范围。公开的 Python 参考实现先算分，再把池外分数屏蔽为负无穷。图中显示可参与排序的候选集合，实际算子是否只计算池内点积取决于后端。</p>
+  </details>
+</section>
+<section id="panel-3" class="panel" role="tabpanel" aria-labelledby="tab-3" hidden>
+  <h2>GLM-5.3 · IndexShare 让相邻层共用位置下标</h2>
+  <p class="intro">GLM-5.3 的多头潜在注意力（MLA）在每层保存独立的 KV。索引器和 V3.2 一样按原始 token 打分，改用 <strong>32 个 128 维索引头</strong>。一个查询最多选 2,048 个位置，供 64 个主注意力头使用。</p>
+  <div id="mapG" class="layerzone"></div>
+  <div id="glm-diagram"></div>
+  <details><summary>主 KV 与索引 K 分别保存什么？</summary>
+    <div class="flow"><div class="node">本层输入 [6144]</div><span class="op">→</span><div class="node q">主 KV 投影<small>512 维潜向量 + 64 维 RoPE 键</small></div><span class="op">→</span><div class="node g">本层 MLA 缓存<small>每层独立维护</small></div></div>
+    <div class="flow"><div class="node">Full 层输入 [6144]</div><span class="op">→</span><div class="node k">单独投影索引 K<small>每个 token 一份 128 维向量</small></div><span class="op">→</span><div class="node">与 32 个索引 Q 匹配<small>Shared 层沿用下标</small></div></div>
+    <p class="note">这里按 GLM-5.3 标准版的 78 个主干层展示。配置里的 full 表示运行索引器，该层的主注意力仍按选中的下标计算。</p>
+  </details>
+</section>
+</div>
+<footer class="references">
+<details><summary>模型参数与参考资料</summary>
+  <p>模型参数取自各自公开的主干配置。层号、位置和压缩条目均从 0 开始，图中不计多 token 预测附加层。小图使用教学数据，模型规模一栏按配置推算可见条目数。</p>
+  <ul>
+    <li>DeepSeek-V3.2　<a href="https://arxiv.org/html/2512.02556v1#S2.SS1">技术报告 §2.1</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/config.json">配置</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/inference/model.py">Indexer 与 MLA</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/inference/kernel.py">FP8 打分内核</a></li>
+    <li>DeepSeek-V4　<a href="https://arxiv.org/html/2606.19348v1#S2.SS3">技术报告 §2.3</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/config.json">Flash 配置</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/config.json">Pro 配置</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/inference/model.py">Compressor 与 Indexer</a></li>
+    <li>DeepSeek-V4.1-Flash　<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf">技术报告 §2.3，图 4、图 5</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json">文本主干配置</a> · <a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py">共享缓存与分层索引</a></li>
+    <li>GLM-5.3　<a href="https://huggingface.co/zai-org/GLM-5.3/blob/main/config.json">官方配置与 indexer_types</a> · <a href="https://huggingface.co/docs/transformers/model_doc/glm_moe_dsa">模型与 IndexShare</a> · <a href="https://github.com/huggingface/transformers/blob/main/src/transformers/models/glm_moe_dsa/modeling_glm_moe_dsa.py">GLM 注意力实现</a></li>
+  </ul>
+</details>
+</footer>
+</main>
+<script>
+'use strict';
+const tabButtons = Array.from(document.querySelectorAll('.step-btn'));
+const tabPanels = Array.from(document.querySelectorAll('.panel'));
+function showStep(index) {
+  tabButtons.forEach((button, i) => {
+    button.classList.toggle('active', i === index);
+    button.setAttribute('aria-selected', String(i === index));
+    button.tabIndex = i === index ? 0 : -1;
+    tabPanels[i].hidden = i !== index;
+    tabPanels[i].classList.toggle('active', i === index);
+  });
+}
+tabButtons.forEach((button, index) => {
+  button.addEventListener('click', () => showStep(index));
+  button.addEventListener('keydown', event => {
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabButtons.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + tabButtons.length) % tabButtons.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabButtons.length - 1;
+    else return;
+    event.preventDefault(); showStep(next); tabButtons[next].focus();
+  });
+});
+showStep(0);
+const arch = {"v4":["WWCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHC","HHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHCHC"],"v41":"WWFUUUUUFUUUUUFUUUUUFUUURUUURUUURUUURUUU","glm":"FFFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSSFSSS"};
+
+// Shared arithmetic for the diagrams. Weights are stored in tenths to preserve exact ties.
+const $ = id => document.getElementById(id);
+const list = (n,fn) => Array.from({length:n},(_,i)=>fn(i)).join('');
+const num = n => n.toLocaleString('en-US');
+const signed = n => String(n).replaceAll('-', '−');
+const fmt = n => signed((n/10).toFixed(1));
+const operand = x => x < 0 ? '(' + signed(x) + ')' : String(x);
+const vec = v => '(' + v.map(signed).join(', ') + ')';
+const compact = v => '(' + v.map(signed).join(',') + ')';
+const joinTerms = v => fmt(v[0]) + (v[1] < 0 ? ' − ' : ' + ') + fmt(Math.abs(v[1]));
+const fourKeys = [[1,2],[1,-2],[2,0],[-1,0]];
+const defaultQ = [[1,1],[1,-1]];
+const altQ = [[0,-1],[1,-1]];
+const initialW = [[5,7],[3,9],[7,4],[8,6]];
+const qBank = [[[1,0],[0,1]],[[0,1],[1,-1]],[[1,1],[0,-1]],defaultQ];
+function evaluatePositions(keys, q, w, k, allowed = keys.map(()=>true)) {
+  const data = keys.map((key,i)=>{
+    const dot = q.map(a=>a[0]*key[0]+a[1]*key[1]);
+    const relu = dot.map(v=>Math.max(v,0));
+    const terms = relu.map((z,j)=>z*w[j]);
+    return {i,key,dot,relu,terms,score:terms[0]+terms[1],visible:!!allowed[i],rank:0};
+  });
+  const sorted = data.filter(r=>r.visible).sort((a,b)=>b.score-a.score||a.i-b.i);
+  const chosen = sorted.slice(0,k);
+  chosen.forEach((r,i)=>r.rank=i+1);
+  const tie = sorted.some((r,i)=>i>0&&i<=k&&sorted[i-1].score===r.score);
+  return {data, chosen, tie, q, w};
+}
+const ids = s => s.chosen.map(r=>r.i);
+const brackets = arr => '['+arr.join(', ')+']';
+const op = (label='→',extra='') => `<span class="op ${extra}" aria-hidden="true">${label}</span>`;
+const tile = (a,b='',c='')=>`<div class="tile ${c}">${b?`<small>${b}</small>`:''}<b>${a}</b></div>`;
+const node = (a,b='',c='')=>`<div class="node ${c}"><b>${a}</b>${b?`<small>${b}</small>`:''}</div>`;
+const flow = (...nodes)=>`<div class="flow">${nodes.join(op())}</div>`;
+const box = (s,c='')=>`<div class="box ${c}">${s}</div>`;
+const pill = (s,c='g')=>`<span class="pill ${c}">${s}</span>`;
+const cells = (data,label,draw,cls='')=>`<div class="trow ${cls}"><span class="rlabel">${label}</span>${data.map(draw).join('')}</div>`;
+const cell = (s,c='')=>`<div class="tcell ${c}">${s}</div>`;
+const ngrid = (content,n=4)=>`<div class="tgrid" style="--n:${n}">${content}</div>`;
+const rail = (n,title,context,content,last=false)=>`<div class="rail ${last?'last':''}"><span class="marker">${n}</span><div><div class="eyeline"><h3>${title}</h3><span class="tiny">${context}</span></div>${content}</div></div>`;
+const hint = s=>`<div class="hint">${s}</div>`;
+const note = s=>`<div class="tiny">${s}</div>`;
+const result = (s,final=false)=>`<div class="result${final?' final':''}">${s}</div>`;
+const spread = (n,render)=>`<div class="spread" style="--count:${n}">${list(n,render)}</div>`;
+function fan(n,overlap=false) {
+  let paths = '';
+  const center = i=>(i+.5)*400/n;
+  for(let i=0;i<n;i++){
+    const cx=center(i);
+    paths+=`<path d="M${cx} 0V23m-2 -4 2 4 2 -4" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/>`;
+    if(i&&overlap)paths+=`<path d="M${center(i)+3-400/n} 0 C${center(i-1)+7} 16, ${cx-7} 9, ${cx-3} 22 l-4 -3 m4 3 l-1 -5" fill="none" stroke="var(--violet)" vector-effect="non-scaling-stroke"/>`;
+  }
+  return `<svg aria-hidden="true" class="connector" viewBox="0 0 400 26" preserveAspectRatio="none">${paths}</svg>`;
+}
+function mainWeights(indices,logits) {
+  const sum=indices.reduce((s,i)=>s+Math.exp(logits[i]),0);
+  return indices.map(i=>(Math.exp(logits[i])*100/sum).toFixed(1)+'%');
+}
+const nameOf = i=>'ABCD'[i];
+const demo = {t:3,s:0,w:initialW.map(a=>a.slice()),k:2};
+function renderV32() {
+  const {t,s,k}=demo;
+  const q=qBank[t],w=demo.w[t];
+  const run=evaluatePositions(fourKeys,q,w,k,fourKeys.map((_,i)=>i<=t));
+  const {data,chosen,tie}=run;
+  const makeBtn=(prop,i,label,caption,active,style,blocked=false)=>
+    `<button type="button" class="tcell tap ${style}" data-${prop}="${i}" aria-pressed="${active}" aria-label="${caption}" ${blocked?'disabled':''}>${label}</button>`;
+  const head = cells(data,'token',({i})=>makeBtn('query',i,`<b>${nameOf(i)} · ${i}</b><small>${i===t?'当前查询':i>t?'未来':'可见'}</small>`,`将 ${nameOf(i)} 设为查询`,i===t,i===t?'q':i>t?'off':''));
+  const queries=[0,1].map(j=>cells(data,`Q${j?'₂':'₁'} <small>向量</small>`,({i})=>cell(vec(qBank[i][j]),i===t?'focus':i>t?'off':''),'row-q qink')).join('');
+  const keys=cells(data,'K <small>共享键</small>',({i,key})=>makeBtn('key',i,compact(key),`查看位置 ${nameOf(i)} 的索引键 ${vec(key)}`,s===i,i===s?'k':i>t?'off':'',i>t),'row-k kink');
+  const weights=[0,1].map(j=>cells(data,`w${j?'₂':'₁'} <small>标量</small>`,({i})=>cell(fmt(demo.w[i][j]),t===i?'focus':i>t?'off':''),'row-w wink')).join('');
+  $('tokens').innerHTML=head+queries+keys+weights;
+  for(let j=0;j<2;j++){
+    $('w'+(j+1)).value=w[j]/10;
+    $('o'+(j+1)).value=fmt(w[j]);
+  }
+  $('budget').value=String(k);
+  const r=data[s];
+  $('pair-title').innerHTML=`<span class="qink">${nameOf(t)} 的两个 Q</span> 分别匹配 <span class="kink">${nameOf(s)} 的同一个 K</span>`;
+  const tracks=q.map((a,j)=>`<div class="track">`+
+    tile(compact(a),`头 ${j+1} · Q`,'q')+op('·')+tile(compact(r.key),`K · ${nameOf(s)}`,'k')+op()+
+    tile(signed(r.dot[j]),'点积')+op('→','turn')+tile(r.relu[j],'ReLU')+op('×')+
+    tile(fmt(w[j]),'头权重','w')+op('=')+tile(fmt(r.terms[j]),'贡献','q')+'</div>').join('');
+  const merge=`<svg class="merge" viewBox="0 0 40 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 29 H10 Q20 29 20 39 V81 Q20 91 10 91 H0 M20 60 H39 l-6 -4 m6 4 -6 4" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  const explain=q.map((a,j)=>`<span>头 ${j+1}　${operand(a[0])} × ${operand(r.key[0])} + ${operand(a[1])} × ${operand(r.key[1])} = ${signed(r.dot[j])}</span>`).join('　　 ');
+  $('pair-path').innerHTML=`<div class="duet"><div>${tracks}</div>${merge}${tile(fmt(r.score),`Σ · I<sub>${t},${s}</sub>`,'g sum')}</div><div class="calc">${explain}</div>`;
+  const value = (r,txt,cls='')=>r.visible?cell(txt,cls):cell('—','off');
+  const table=cells(data,'位置',r=>cell(nameOf(r.i)+' · '+r.i+(r.visible?'':'<small>未来</small>'),r.i===s?'k':r.visible?'':'off'))+
+    cells(data,'点积',r=>value(r,compact(r.dot)))+
+    cells(data,'ReLU',r=>value(r,compact(r.relu)))+
+    cells(data,'加权和',r=>value(r,joinTerms(r.terms),'long'))+
+    cells(data,'总分',r=>value(r,fmt(r.score),r.rank?'q':''))+
+    cells(data,`Top-${k}`,r=>r.visible?cell(r.rank?`✓ 第${r.rank}名`:'未选',r.rank?'g':''):cell('屏蔽','off'));
+  $('all-scores').innerHTML=ngrid(table);
+  const reason=t===3&&w[0]===8&&w[1]===6?'头 1 最看重 A，头 2 最看重 B。C 在两头都排第二，合计 2.8 分，排名第一。':
+    w.some(x=>x<0)?'ReLU 在乘权重前执行，所以头权重为负时，总分也可能为负。':'各头先合并分数，再按位置排名。';
+  $('v32-result').innerHTML=result(`<b class="gink">下标 ${brackets(ids(run))}</b>${op()}${chosen.map(r=>pill('KV<sub>'+r.i+'</sub>')).join('')}${op()}<b>主注意力</b>`,true)+
+    hint((t<3?`查询只看 0 至 ${t}，共 ${t+1} 个位置。`:'')+(k>t+1?'有效位置少于 K，全部入选。':'')+reason+(tie?' 同分时本图优先取较小下标。':''));
+  const logits=[2,0,1,-1], probs=mainWeights(ids(run),logits);
+  $('main-mla').innerHTML=flow(node('入选下标',brackets(ids(run)),'g'),node('某个主注意力头的分数',brackets(chosen.map(r=>signed(logits[r.i]))),'q'),node('Softmax 权重',chosen.map((r,j)=>nameOf(r.i)+' '+probs[j]).join('，'),'k'))+
+    hint('该头输出 = '+chosen.map((r,j)=>probs[j]+' × V<sub>'+r.i+'</sub>').join(' + '));
+}
+$('tokens').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b||b.disabled)return;
+  if(b.hasAttribute('data-query')){demo.t=+b.dataset.query;demo.s=Math.min(demo.s,demo.t);}
+  else demo.s=+b.dataset.key;
+  const selector=b.hasAttribute('data-query')?'[data-query="'+demo.t+'"]':'[data-key="'+demo.s+'"]';
+  renderV32();
+  $('tokens').querySelector(selector).focus({preventScroll:true});
+});
+['w1','w2'].forEach((id,j)=>$(id).addEventListener('input',e=>{demo.w[demo.t][j]=Math.round(e.target.valueAsNumber*10);renderV32()}));
+$('budget').addEventListener('change',e=>{demo.k=+e.target.value;renderV32()});
+$('reset').addEventListener('click',()=>{Object.assign(demo,{t:3,s:0,k:2,w:initialW.map(a=>a.slice())});renderV32()});
+
+
+const state={flavor:0,layer:{'4':2,'41':25,'G':5},length:{'32':131072,'4':131072,'41':131072,'G':131072}};
+const patterns=key=>key==='4'?arch.v4[state.flavor]:key==='41'?arch.v41:arch.glm;
+const modes={
+  W:['w','仅滑窗 SWA'], C:['q','CSA · 选压缩条目'], H:['k','HCA · 全读压缩条目'],
+  F:['q','Full · 运行索引器'], R:['k','Reindex · 重选'], U:['','Reuse · 沿用下标'], S:['','Shared · 沿用下标']
+};
+const layerLabel=(key,letter)=>key==='41'&&letter==='F'?'Full · 建 KV 并选位置':modes[letter][1];
+function sourceAt(key,idx,types){
+  const pattern=patterns(key);
+  while(idx>=0&&!types.includes(pattern[idx]))idx--;
+  return idx;
+}
+function layerMap(key) {
+  const pattern=patterns(key), current=state.layer[key];
+  const legend=[...new Set(pattern)].map(m=>`<span><i class="${modes[m][0]}" aria-hidden="true"></i>${layerLabel(key,m)}</span>`).join('');
+  const strip=(start,end,cols,title='')=>`<div class="stack">${title?`<div class="tiny">${title}</div>`:''}<div class="layers" style="--cols:${cols};--narrow:${key==='4'&&!state.flavor?11:10}">`+
+    list(end-start,j=>{
+      const i=start+j,m=pattern[i];
+      return `<button type="button" class="layer ${modes[m][0]}" data-l="${i}" data-mode="${m}" aria-label="第 ${i} 层，${layerLabel(key,m)}" aria-pressed="${current===i}" tabindex="${current===i?0:-1}">${i}</button>`;
+    })+'</div></div>';
+  const grids=key==='41'?strip(0,20,20,'因果编码器 · 0–19 层')+strip(20,40,20,'解码器 · 20–39 层'):
+    strip(0,pattern.length,key==='G'?26:state.flavor?21:22);
+  $('map'+key).innerHTML=`<div class="eyeline"><b>点选层号 · ${pattern.length} 个主干层</b><span class="tiny">从 0 编号，支持方向键切换</span></div><div class="legend">${legend}</div>${grids}`;
+}
+function chooseLayer(key,next,focus){
+  state.layer[key]=next;
+  layerMap(key);viewFor(key);
+  if(focus)$('map'+key).querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+}
+for(const key of ['4','41','G']){
+  const map=$('map'+key);
+  map.addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)chooseLayer(key,+b.dataset.l,true)});
+  map.addEventListener('keydown',e=>{
+    if(!e.target.matches('[data-l]'))return;
+    const cols=getComputedStyle(e.target.parentElement).gridTemplateColumns.split(' ').length;
+    const delta={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols};
+    const end=patterns(key).length-1;
+    if(!(e.key in delta)&&!['Home','End'].includes(e.key))return;
+    e.preventDefault();
+    chooseLayer(key,e.key==='Home'?0:e.key==='End'?end:Math.max(0,Math.min(end,state.layer[key]+delta[e.key])),true);
+  });
+}
+document.querySelectorAll('[data-ver]').forEach(button=>button.addEventListener('click',()=>{
+  state.flavor=+button.dataset.ver;
+  document.querySelectorAll('[data-ver]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.ver===state.flavor)));
+  chooseLayer('4',Math.min(patterns('4').length-1,state.layer['4']),false);
+}));
+function lengthLine(key,desc){
+  const L=state.length[key];
+  return `<div class="length"><label>可见长度 L<select data-length="${key}" aria-label="按实际配置推算，选择可见长度">${[1,127,128,2048,4096,8192,32768,131072,1048576].filter(n=>key!=='32'||n<=131072).map(n=>`<option value="${n}" ${n===L?'selected':''}>${num(n)}</option>`).join('')}</select></label><span>${desc}</span></div>`;
+}
+document.addEventListener('change',e=>{
+  if(!e.target.hasAttribute('data-length'))return;
+  const key=e.target.dataset.length;
+  state.length[key]=+e.target.value;
+  viewFor(key);
+  document.querySelector('[data-length="'+key+'"]').focus({preventScroll:true});
+});
+function miniScoring(run,prefix,caption) {
+  const data=run.data;
+  return result(`<b>${caption}</b>${pill('Q₁ '+compact(run.q[0]),'q')}${pill('Q₂ '+compact(run.q[1]),'q')}${pill('w '+compact(run.w.map(x=>fmt(x))),'w')}`)+
+    ngrid(cells(data,'候选',r=>cell(prefix+r.i))+
+    cells(data,'索引 K',r=>cell(compact(r.key),'k'))+
+    cells(data,'点积',r=>cell(compact(r.dot)))+
+    cells(data,'ReLU',r=>cell(compact(r.relu)))+
+    cells(data,'加权和',r=>cell(joinTerms(r.terms),'long'))+
+    cells(data,'总分',r=>cell((r.rank?'✓ ':'')+fmt(r.score),r.rank?'g':'')));
+}
+function mergePaths(layer,window,global,tag='全局条目'){
+  return `<div class="dual">${node('本层滑窗 KV',window,'w')}${node(tag,global,'g')}</div>`+
+    `<svg class="connector" viewBox="0 0 400 26" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V11H300V0M200 11V24l-2 -5m2 5 2 -5" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/></svg>`+
+    node(`第 ${layer} 层主注意力`,'本层主 Q 同时关注两路条目，在同一次注意力中归一化','q');
+}
+function windowOnly(layer,L) {
+  const len=Math.min(L,128);
+  return flow(node('查询位置',num(L-1)),node('滑动窗口',`${num(L-len)} 至 ${num(L-1)}`,'w'),node('本层的主注意力',`仅 ${len} 个原始位置`,'g'))+
+  hint(`第 ${layer} 层只用滑动窗口，跳过全局压缩和索引器。`);
+}
+function viewFor(key){
+  if(key==='32'){
+    const L=state.length[key];
+    $('v32-scale').innerHTML=lengthLine('32','实际模型 · 单个查询的逻辑形状')+
+      flow(node('QKᵀ','[64, '+L+']','q'),node('跨头加权求和','['+L+']','k'),node('Top-K 下标','['+Math.min(L,2048)+']','g'));
+  }
+  else if(key==='4')render4();
+  else if(key==='41')render41();
+  else renderG();
+}
+
+
+function render4(){
+  const l=state.layer['4'],mode=patterns('4')[l],L=state.length['4'],csa=mode==='C';
+  const top=state.flavor?1024:512,ratio=csa?4:128,available=Math.floor(L/ratio);
+  const chosen=csa?Math.min(top,available):available;
+  const figures=lengthLine('4',`第 ${l} 层 · <b>${mode==='W'?'仅滑窗':csa?'CSA · 压缩稀疏注意力':'HCA · 重度压缩注意力'}</b>`);
+  if(mode==='W'){$('v4-diagram').innerHTML=figures+windowOnly(l,L);return}
+  const real=flow(node(`${num(L)} 个 token`,`每 ${ratio} 个完成一组`),
+    node(`${num(available)} 个压缩条目`,csa?'64 个索引头 × 128 维':'全读，无索引器','q'),
+    node(csa?`最多选 ${num(top)} 个`:`取全部 ${num(available)} 个`,csa?`本次入选 ${num(chosen)} 个`:'无需 Top-K','k'),
+    node(`合计 ${num(chosen+Math.min(128,L))} 项`,`滑窗 ${Math.min(128,L)} + 全局 ${num(chosen)}`,'g'));
+  const pools=spread(4,i=>csa?`<div class="group">${list(4,j=>`<span>${i*4+j}</span>`)}</div>`:box(`${128*i}–${128*i+127}`))+
+    fan(4,csa)+spread(4,i=>tile(`C${i}`,csa?(i?`${(i-1)*4}–${i*4+3}`:'0–3'):`${i*128}–${i*128+127}`,'q'));
+  const how=csa?note('灰色箭头来自本组，紫色箭头来自前一组。'):'';
+  const step1=rail(1,csa?'每 4 个 token 产生一条，压缩时相邻两组重叠':'每 128 个 token 独立压成一条',
+    csa?'图示 · 16 个位置，保持实际步长 4':'图示 · 512 个位置，保持实际步长 128',
+    pools+hint(csa?'C0 只有首组的 4 项。C1 汇总位置 0–7，C2 汇总 4–11。各通道对最多 8 项做门控加权，输出仍是 4 条。':'每个 C 都代表一组 128 个位置。每完成一整组，才新增一个可见条目。')+how);
+  if(!csa){
+    $('v4-diagram').innerHTML=figures+real+step1+rail(2,'跳过索引器，四个压缩条目全部进入主注意力','HCA · 不执行 Top-K',
+      spread(4,i=>box('✓ C'+i,'g'))+mergePaths(l,'位置 384–511，共 128 项','C0、C1、C2、C3，共 4 项')+hint('本图合计 132 项。窗口中的原始 KV 和全局的压缩 KV 各占独立条目，所代表的位置可以重叠。'),true);
+    return;
+  }
+  const run=evaluatePositions(fourKeys,defaultQ,[8,6],2);
+  const step2=rail(2,'同一分组对应两条独立的压缩路径','两个压缩器各自学习投影和门控',
+      `<div class="dual">${node('主 KV 压缩器','隐藏状态 → C0、C1、C2、C3<br>每条 512 维，供主注意力使用','q')}${node('索引 K 压缩器','隐藏状态 → k₀、k₁、k₂、k₃<br>每条 128 维，供打分使用','k')}</div>`+
+      miniScoring(run,'C','位置 15 的索引查询')+
+      hint('为看清筛选过程，图中给定压缩后的二维索引键，缩小为 2 个头和 Top-2。候选列对应压缩条目。'));
+  const step3=rail(3,'按下标取主 KV，再与局部窗口合并','图示 · 窗口缩小为 4',
+      mergePaths(l,'原始位置 12、13、14、15',`选中 ${ids(run).map(i=>'C'+i).join('、')}`,'按索引取压缩 KV')+
+      hint('主注意力直接使用选中的压缩向量。C2 覆盖 4–11，这 8 个位置不会重新展开。滑窗与全局分支可覆盖相同原始位置。'),true);
+  $('v4-diagram').innerHTML=figures+real+step1+step2+step3;
+}
+
+
+const longKeys=[...fourKeys.slice(0,3),[0,1],[1,-1],[-1,0],[0,-1],[1,0]];
+function qAt(i){
+  return [
+    [defaultQ,[8,6]], [altQ,[8,6]], [[[0,2],[1,0]],[9,2]],
+    [[[-1,0],[1,-2]],[6,7]], [[[1,1],[-1,1]],[4,8]]
+  ][Math.floor((i-20)/4)];
+}
+const byPosition = run=>ids(run).sort((a,b)=>a-b);
+function decoderPool(){
+  const first=evaluatePositions(longKeys,...qAt(20),2);
+  const blocks=Array.from({length:4},(_,b)=>{
+    const items=first.data.slice(2*b,2*b+2);
+    return {b,items,max:Math.max(...items.map(r=>r.score)),newest:b===3};
+  });
+  const kept=blocks.slice().sort((u,v)=>Number(v.newest)-Number(u.newest)||v.max-u.max).slice(0,2);
+  const allowed=longKeys.map((_,i)=>kept.includes(blocks[Math.floor(i/2)]));
+  const pool=first.data.filter(r=>allowed[r.i]).map(r=>r.i);
+  return {first,blocks,allowed,pool};
+}
+function layerTrace(l,kvSource,indexSource,run){
+  const reuse=l!==indexSource;
+  const updated=indexSource!==kvSource;
+  const columns=['来源层','全局 KV · 索引 K','索引 Q 与 w','全局下标'];
+  const row=(a,b,c,d,color,cls='')=>box(a,color)+box(b)+box(c)+box(d,cls);
+  return `<div class="sharing">${columns.map(s=>`<div class="head">${s}</div>`).join('')}`+
+    row('L'+kvSource+'<small>Full</small>','新建两份缓存','本层计算','新选 '+brackets(byPosition(updated?decoderPool().first:run)),'q','g')+
+    (updated?row('L'+indexSource+'<small>Reindex</small>','沿用 L'+kvSource,'本层重算','重选 '+brackets(byPosition(run)),'k','g'):'')+
+    (reuse?row('L'+l+'<small>Reuse</small>','沿用 L'+kvSource,'跳过','沿用 L'+indexSource+'<small>'+brackets(byPosition(run))+'</small>','now','g'):'')+
+    '</div>';
+}
+function tracePool(indexSource,run,info){
+  const {first,blocks,allowed,pool}=info;
+  const tokenRows=`<div class="strip">${blocks.map(({b,items,max,newest})=>
+    `<div class="block${allowed[b*2]?' kept':''}"><span>块 ${b} · ${newest?'最新块':'最高 '+fmt(max)}</span>`+
+    items.map(r=>tile(fmt(r.score),'位置 '+r.i,r.rank?'g':'')).join('')+'</div>').join('')}</div>`;
+  const keyRows=`<div class="strip">${blocks.map(({b,items})=>
+    `<div class="block">${items.map(r=>tile(compact(r.key),'k'+r.i,'k')).join('')}</div>`).join('')}</div>`;
+  const a=rail(2,'L20 对所有位置打分，同时输出两组选取结果','示例 · 每块 2 个位置，取 2 块，每次选 2 项',
+    result(`<b>查询 7</b>${pill('Q₁ (1,1)','q')}${pill('Q₂ (1,−1)','q')}${pill('w (0.8,0.6)','w')}`)+
+    keyRows+`<div class="label">↓ 每个索引键与两个 Q 点积，经过 ReLU 再加权。绿色为本层入选位置，蓝框为候选块。</div>`+tokenRows+
+    `<div class="dual">${node('本层 Top-2',`下标 ${brackets(byPosition(first))} → L20 主注意力`,'g')}${node('后续层的候选池',`块 1 和 3 → ${brackets(pool)}`,'q')}</div>`+
+    hint('本层在全部位置中取 Top-2。另一路先保留最新块 3，再按块内最高分选中块 1。位置 0 能供 L20 使用，却不在后续层的候选池中。'));
+  if(indexSource===20)return a;
+  const shortlist={...run,data:run.data.filter(r=>r.visible)};
+  return a+rail(3,`L${indexSource} 在共享池中重选位置`,'Reindex · 只允许池内位置入选',
+    miniScoring(shortlist,'位置 ',`L${indexSource} 自己的索引查询`)+result(`<b>按位置升序</b>${byPosition(run).map(i=>pill('下标 '+i)).join('')}${op()}${pill(`L${indexSource} 的 Top-2`,'k')}`)+
+    note('后续重选层都使用 L20 的候选池，各层可以选出不同位置。示例按参考代码把已选下标升序排列。'));
+}
+function render41(){
+  const l=state.layer['41'],L=state.length['41'],mode=arch.v41[l],enc=l<20;
+  const tag={W:'SWA · 仅滑窗',F:'Full · 建缓存并选位置',R:'Reindex · 重新选位置',U:'Reuse · 沿用下标'};
+  const header=lengthLine('41',`第 ${l} 层 · <b>${tag[mode]}</b>`);
+  if(mode==='W'){$('v41-diagram').innerHTML=header+windowOnly(l,L);return}
+  const kv=sourceAt('41',l,'F'),src=sourceAt('41',l,'FR');
+  const n=Math.floor(L/(enc?2:1)), take=Math.min(n,512);
+  const real=flow(node(`${num(n)} 条全局 KV`,enc?'每 2 个 token 一条':'每个 token 一条'),
+    node(mode==='U'?`复用 L${src} 下标`:mode==='R'?`池内至多 ${num(Math.min(n,16384))} 项`:'遍历可见全局条目',mode==='U'?'本层跳过打分':'32 个索引头 × 128 维','q'),
+    node(`全局 ${take} + 滑窗 ${Math.min(L,128)}`,`本层主注意力共 ${num(take+Math.min(L,128))} 项`,'g'));
+  const poolInfo=enc?null:decoderPool();
+  const run=enc?evaluatePositions(fourKeys,defaultQ,[8,6],2):
+    src===20?poolInfo.first:evaluatePositions(longKeys,...qAt(src),2,poolInfo.allowed);
+  const step1=rail(1,`本层的数据来自哪里？`,'教学图 · 8 个位置，Top-2，窗口 4',
+    layerTrace(l,kv,src,run)+
+    flow(node(enc?`L${kv} 输入`:'因果编码器末层输出','8 个 token'),
+      node('全局 KV 未旋转前的表示',enc?'相邻两项门控池化 → 4 条':'逐 token 投影 → 8 条','q'),
+      node('由该表示投影索引 K','512 维 → 128 维','k'))+
+    note('CSA2 用同一份全局表示生成主 KV 和索引 K。上图的 512、128 为模型维度。Full 表示执行完整索引流程，主注意力仍只取选中的全局位置。'));
+  const encoder=()=>rail(2,`L${kv} 按相邻两项压缩，再给 4 个条目打分`,'相邻组无重叠',
+      spread(4,i=>`<div class="group"><span>${2*i}</span><span>${2*i+1}</span></div>`)+fan(4)+
+      spread(4,i=>tile('C'+i,`位置 ${2*i}、${2*i+1}`,'q'))+
+      miniScoring(run,'C',`L${kv} 的索引查询`)+hint('编码器不使用分层候选池。上表给出四个全局条目投影后的假设索引键，直接在这四项中选择。'));
+  const global=byPosition(run).map(i=>(enc?'C':'位置 ')+i).join('、');
+  const last=rail(enc||src===20?3:4,`L${l} 按 L${src} 的下标读取 L${kv} 的全局 KV`,'主 Q 和窗口 KV 均来自当前层',
+    mergePaths(l,`L${l} 的原始位置 4–7`,global,`L${kv} 的全局 KV`)+
+    hint(enc?'编码器 L2、L8、L14 各建一份全局缓存，每组内后续 5 层沿用首层的下标。':
+      '解码器仅 L20 建全局缓存和候选池。L24、L28、L32、L36 各自重选，后面 3 层沿用最近一次选出的下标。'),true);
+  $('v41-diagram').innerHTML=header+real+
+    (enc?'':hint('实际候选池上限为 2,048 块 × 每块 8 个位置 = 16,384 个位置。每次最终选取上限为 512。'))+
+    step1+(enc?encoder():tracePool(src,run,poolInfo))+last;
+}
+
+
+function glmRun(src){
+  const phase=src<2?src:Math.floor((src-2)/4)%3;
+  return evaluatePositions(fourKeys,defaultQ,[[8,6],[3,9],[9,2]][phase],2);
+}
+function renderG(){
+  const l=state.layer.G,L=state.length.G;
+  const src=sourceAt('G',l,'F'), full=l===src;
+  const run=glmRun(src),sel=ids(run);
+  const header=lengthLine('G',`第 ${l} 层 · <b>${full?'Full · 独立索引':`Shared · 复用 L${src} 下标`}</b>`);
+  const real=flow(node(`L${src} · 索引器`,`扫描 ${num(L)} 个索引键`,'q'),node(`得到 ${num(Math.min(2048,L))} 个下标`,full?'本层生成':`L${l} 沿用 L${src} 结果`,'k'),node(`读取 L${l} 的 KV`,'本层主 Q 计算注意力','g'))+note('78 个主干层中有 21 层独立运行索引器，57 层共享下标。');
+  const scoring=rail(1,`L${src} 为查询 3 生成一份下标`,'教学数据 · 4 个 token，2 个索引头，Top-2',
+    miniScoring(run,'位置 ',`L${src} 索引查询`)+
+    result(`${pill(`L${src} 选前两名`,'q')}${op()}${pill(brackets(sel),'g')}`));
+  const rowEnd=Math.min(78,src+1+(src>=2?3:0));
+  const group=Array.from({length:rowEnd-src},(_,i)=>src+i);
+  const next=rowEnd<78?rowEnd:null;
+  const levels=next===null?group:group.concat(next);
+  const row=i=>{
+    const srcI=sourceAt('G',i,'F');
+    const selected=ids(glmRun(srcI));
+    const logit=[2,1,-1,0][i%4];
+    const w=mainWeights([0,1],[logit,0]);
+    const c=i===l?'now':'';
+    return box(`L${i}<small>${i===srcI?'Full':'Shared'}</small>`,i===l?'now':i===srcI?'q':'')+
+      box(`${brackets(selected)}<small>${i===srcI?'本层选出':'↑ 来自 L'+srcI}</small>`,i===srcI?'q':'k')+
+      box(`L${i} 的 KV<small>读 ${selected.join('、')}</small>`,c)+
+      box(`${w[0]} / ${w[1]}<small>分数 ${brackets([signed(logit),0])}</small>`,c);
+  };
+  const sharing=rail(2,`沿层传递下标，用各层自己的 KV 计算注意力`,'每行取一个主注意力头，分数为假设值',
+    `<div class="sharing">${['层号','选中下标','本层取值','Softmax 权重'].map(col=>`<div class="head">${col}</div>`).join('')}${levels.map(row).join('')}</div>`+
+    hint(`权重按该行下标顺序列出。${src<2?'L0、L1、L2 各自运行索引器。从 L2 开始，每 4 层共用一份下标。':`L${src} 至 L${rowEnd-1} 共用下标 ${brackets(sel)}。${next!==null?'L'+next+' 重新选择。':''}`} KV 和主注意力权重都由本层计算。`),true);
+  $('glm-diagram').innerHTML=header+real+scoring+sharing;
+}
+renderV32();
+viewFor('32');
+for(const key of ['4','41','G'])chooseLayer(key,state.layer[key],false);
+document.querySelectorAll('.references a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});
+
+</script>
+</body>
+</html>
