@@ -179,7 +179,7 @@ is also empty, answer directly from the knowledge base.
 ## Skills Catalog
 
 
-_Total: 579 skills from 4 active sources._
+_Total: 597 skills from 4 active sources._
 
 ### Source: ascend-agent-skills (255 skills)
 
@@ -1268,7 +1268,7 @@ environments, avoiding import torch coredumps from compiler ...
   - path: `.skills-cache/ascend-agent-skills/official/vllm-ascend/vllm-tests-failure-analysis/SKILL.md`
   - desc: Analyze and debug upstream vLLM test failures on Ascend NPUs. Adapt test cases from `vllm/tests/` for the vllm-ascend plugin, and identify tests that are compatible with the `vllm-ascend` continuous integration (CI) pipeline. This skill should be used to analyze whether upstream vLLM mainline tes...
 
-### Source: boostkit-skills (96 skills)
+### Source: boostkit-skills (102 skills)
 
 - **analyze-go-pprof-hotspots**
   - path: `.skills-cache/boostkit-skills/skills/domain/boostcore/analyze-go-pprof-hotspots/SKILL.md`
@@ -1277,6 +1277,10 @@ environments, avoiding import torch coredumps from compiler ...
 - **arm64-arch-reference**
   - path: `.skills-cache/boostkit-skills/skills/domain/boostcore/arm64-arch-reference/SKILL.md`
   - desc: 查阅 ARM A-profile（AArch64/A64）架构特性与指令的权威速查表。每当涉及 ARM64/AArch64/A64 的架构特性（FEAT_*，如 FEAT_SVE/FEAT_LSE/FEAT_MTE/FEAT_BF16）、某特性的引入版本或可选/强制状态、 指令的助记符/汇编模板/编码（Encoding）、或某指令受哪个特性门控时，都应使用本 skill。 尤其在做 ARM64 编译器/代码生成（codegen）优化、判断目标指令在哪个架构版本可用、为某指令选择 feature gate、或核对 SVE/SVE2/SME/SME2、NEON/AdvSIMD、原子(LSE)...
+
+- **brpc-ub-build-test**
+  - path: `.skills-cache/boostkit-skills/skills/domain/boostcore/brpc-ub-build-test/SKILL.md`
+  - desc: 在 WSL/本地编辑、远端 Linux 编译的 BRPC 项目中配置 SSH 反向 HTTP 代理与 Bazel，编译 ub_test 并部署双机 UB 打流；用于环境恢复、依赖下载排障、真实 URMA/ubsocket 构建及可复现性能验证。
 
 - **check-arm-64k**
   - path: `.skills-cache/boostkit-skills/skills/domain/database/rocksdb-64k-opt-check/SKILL.md`
@@ -1338,6 +1342,10 @@ environments, avoiding import torch coredumps from compiler ...
   - path: `.skills-cache/boostkit-skills/skills/utility/env-deploy/skills/env-deploy/SKILL.md`
   - desc: Minimal framework-neutral guidance for deploying a local, cloned, or SSH-remote Linux code project's runtime environment. Use when an agent needs lightweight project detection, dependency planning, safe dry-run-first setup guidance, explicit confirmation gates, and reproducible deployment notes w...
 
+- **env-repro-snapshot**
+  - path: `.skills-cache/boostkit-skills/skills/utility/env-repro-snapshot/SKILL.md`
+  - desc: 采集并保存指定项目运行环境的完整快照（硬件配置、操作系统与资源限制、软件配套、项目自身状态，含已构建产物实际链接的动态库与开发库版本），导出为可移植的 JSON 文件；并可在另一台机器上导入基线快照，与当前环境逐项对比，给出「可复现 / 有条件可复现 / 不可复现」的结论与修复清单。当用户提到「记录环境信息」「保存运行环境」「导出环境快照」「环境对比」「这台机器能不能复现」「换机器跑不起来」「复现失败排查」「环境差异」「软硬件配置清单」「基线环境」「缺库」「找不到 .so」「依赖库版本」时使用。不用于：只采集硬件并登记到机型台账（用 kbox-cube-hw-profiles）、open...
+
 - **extract-spark-ui-metrics**
   - path: `.skills-cache/boostkit-skills/skills/domain/bigdata/OmniSkills/extract-spark-ui-metrics/SKILL.md`
   - desc: Extracts Spark History Server JSON (details=true) into the mandatory metrics document structure—HashAgg input/output rows via edges, CTE execution count/reuse, full SQL appendix. Use for "根据 xxx.sql 和 xxx.json 提取文档", q23a-zx.json-style API, HashAgg tables, or CTE reuse. Do not substitute a narrat...
@@ -1377,6 +1385,14 @@ environments, avoiding import torch coredumps from compiler ...
 - **inference-timeline-analyzer**
   - path: `.skills-cache/boostkit-skills/skills/domain/SRASkills/inference-timeline-analyzer/SKILL.md`
   - desc: Analyze inference framework timeline JSON files (ONNXRuntime, TensorFlow, PyTorch, etc.) to identify performance bottlenecks in operator execution and thread scheduling. Use when the user provides timeline/profiling JSON files in Chrome Trace Event format, asks about inference performance, or men...
+
+- **jvm-native-call-verification**
+  - path: `.skills-cache/boostkit-skills/skills/domain/boostcore/jvm-native-call-verification/SKILL.md`
+  - desc: 已知 Linux 上的 JVM 进程号、动态库和导出函数名时，验证 Java 服务在处理请求期间是否调用该入口，并统计次数，例如鲲鹏 KML 的 pow。热点定位与耗时评估应使用性能分析工具。
+
+- **jvm-optimization-mining**
+  - path: `.skills-cache/boostkit-skills/skills/domain/boostcore/jvm-optimization-mining/SKILL.md`
+  - desc: 分析鲲鹏 AArch64 等平台上 Java 微服务的性能，定位 JVM、JDK 类库及依赖库中的优化机会。用火焰图、折叠栈、JFR 或字节码挖掘优化候选、设计最小实验；用已有补丁和 A/B 实验归档撰写中文收益归因报告，评估现场适用条件。
 
 - **kae-sync-olk66**
   - path: `.skills-cache/boostkit-skills/skills/domain/boostcore/kae-sync-olk66/SKILL.md`
@@ -1478,6 +1494,10 @@ environments, avoiding import torch coredumps from compiler ...
 - **legal-compliance-checker**
   - path: `.skills-cache/boostkit-skills/skills/domain/security/legal-compliance-checker/SKILL.md`
   - desc: Checks legal compliance for open source projects: LICENSE file presence, license type validation, license conflict detection, and CC BY 4.0 or CC BY-SA 4.0 for documentation. Invoke when user requests legal compliance check, license audit, or open source compliance review.
+
+- **linux-affinity-audit**
+  - path: `.skills-cache/boostkit-skills/skills/task/linux-affinity-audit/SKILL.md`
+  - desc: Audit every visible thread of a running Linux process against an expected CPU set; report worker affinity leaks, valid per-thread subsets, and incomplete proc snapshots. Optionally compare allowed memory nodes. 用于绑核复核、工作线程漏绑和性能实验前检查；不负责选核、资源预定、容器创建或热点分析。
 
 - **magazine-collect**
   - path: `.skills-cache/boostkit-skills/skills/utility/magazine-collect/SKILL.md`
@@ -1584,6 +1604,10 @@ environments, avoiding import torch coredumps from compiler ...
   - path: `.skills-cache/boostkit-skills/skills/domain/SRASkills/thread_flow/SKILL.md`
   - desc: Implement, review, or explain KDNN-to-TensorFlow CPU thread-through operators in this repository. Use when adding a new fast path, extending `kdnn_adapter.h`, wiring TensorFlow cwise or dedicated kernels, or validating fallback and threadpool behavior against the in-repo `Add`, `FloorMod`, `Conca...
 
+- **socket-test-cases**
+  - path: `.skills-cache/boostkit-skills/skills/domain/boostcore/socket-test-cases/SKILL.md`
+  - desc: 为已有代码库设计、新增或扩展自动化测试用例，适用于补齐功能、边界、错误处理、回归、并发、集成或性能覆盖。沿用项目现有测试框架；不用于仅运行已有用例、排查测试环境或从零搭建框架。
+
 - **spark-memory-analysis**
   - path: `.skills-cache/boostkit-skills/spark-memory-analysis/SKILL.md`
   - desc: 分析 Spark on YARN executor 的原生内存曲线与 heap profile，定位内存高峰或排查疑似泄露。适用于 jemalloc/tcmalloc、executor RSS 监控和代码路径分析，不用于仅调优 JVM heap。
@@ -1660,7 +1684,11 @@ environments, avoiding import torch coredumps from compiler ...
   - path: `.skills-cache/boostkit-skills/skills/domain/database/rocksdb-ycsb-benchmark/SKILL.md`
   - desc: 使用 YCSB 对 RocksDB 进行性能测试，遍历不同并发数和 workload a-f 场景。当用户需要对 RocksDB 执行 YCSB 基准测试、对比不同并发或负载下的性能时调用此 skill。
 
-### Source: cannbot-skills (227 skills)
+### Source: cannbot-skills (239 skills)
+
+- **aicpu-ops-debug**
+  - path: `.skills-cache/cannbot-skills/ops/aicpu-ops-debug/SKILL.md`
+  - desc: 定位 AICPU 算子执行相关问题。触发场景包括：AICPU 算子加载失败、算子执行超时、CUST_KERNEL 执行异常、自定义算子运行错误、性能劣化和精度问题。
 
 - **aiss-tiling-solver**
   - path: `.skills-cache/cannbot-skills/community/ops/aiss-tiling-solver/SKILL.md`
@@ -1692,15 +1720,15 @@ environments, avoiding import torch coredumps from compiler ...
 
 - **ascendc-crash-debug**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-crash-debug/SKILL.md`
-  - desc: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用于处理程序无法运行完或执行异常崩溃的场景：(1) 程序卡死/挂起/超时，Kernel 无响应，(2) 程序崩溃（Segmentation Fault、Abort），(3) Buffer 冲突/死锁导致的核心挂起，(4) 需要解析 plog 日志定位卡死/崩溃位置，(5) 偶发崩溃/结果异常（怀疑内存越界踩踏），需要主动检测内存错误。触发关键词：卡死、挂起、超时、崩溃、hang、crash、deadlock、Segmentation Fault、Abort、Kernel hang、内存越界、plog、memcheck、内存检查、内存...
+  - desc: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用于处理程序无法运行完或执行异常崩溃的场景：(1) 程序卡死/挂起/超时，Kernel 无响应，(2) 程序崩溃（Segmentation Fault、Abort），(3) Buffer 冲突/死锁导致的核心挂起，(4) 需要解析 plog 日志定位卡死/崩溃位置，(5) 偶发崩溃/结果异常（怀疑内存越界踩踏），需要主动检测内存错误，(6) 通算融合算子（通信+计算融合，如 MC2 系列）卡死/AIC error 且现场有 DFX dump（StateDump）时定界通信还是算子、多核同时 AIC/AIV error + 上下文/融...
 
 - **ascendc-cross-gen-migration**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-cross-gen-migration/SKILL.md`
-  - desc: 当用户希望将已有 AscendC 算子工程跨架构迁移时使用。支持 DAV_2201→DAV_3510、DAV_2201→DAV_2002、DAV_3510→DAV_2201、DAV_3510→DAV_9201/DAV_9202。先选择路线，再执行契约分析、实现改造、构建、精度与性能验证；阶段细则与能力选择按所选路线执行。
+  - desc: 当用户希望将已有 AscendC 算子工程跨架构迁移时使用。支持 DAV_2201→DAV_3510、DAV_2201→DAV_2002、DAV_2201→DAV_3002、DAV_3510→DAV_2201、DAV_3510→DAV_9201/DAV_9202。先选择路线，再执行契约分析、实现改造、构建、精度与性能验证；阶段细则与能力选择按所选路线执行。
 
 - **ascendc-direct-invoke-template**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-direct-invoke-template/SKILL.md`
-  - desc: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的 Vector 样例工程（add_custom）、Blaze Matmul 工程模板（纯 Matmul / 融合 / MX 量化 / GroupMatmul）和 Kirin Vector 模板。触发：当用户需要创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、或提及"Kernel直调"、"<<<>>>内核调用"、"Blaze Matmul"、"matmul 模板"时使用本 skill。
+  - desc: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的 Vector 样例工程（add_custom）和 Blaze Matmul 工程模板（纯 Matmul / 融合 / MX 量化 / GroupMatmul）。触发：当用户需要创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、或提及"Kernel直调"、"<<<>>>内核调用"、"Blaze Matmul"、"matmul 模板"时使用本 skill。
 
 - **ascendc-direct-invoke-to-registry-invoke**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-direct-invoke-to-registry-invoke/SKILL.md`
@@ -1738,9 +1766,17 @@ environments, avoiding import torch coredumps from compiler ...
   - path: `.skills-cache/cannbot-skills/community/ops/ascendc-evolution-world-model/SKILL.md`
   - desc: World model decision tree tools and reference documentation for evidence-driven AscendC kernel evolution, providing CLI operations (select, validate, summary, deep-profiling) and schema/operations reference. 当进行证据驱动的 AscendC 内核进化优化，需要初始化、选择、验证、更新世界模型决策树或查询其 schema/操作规范时使用。
 
+- **ascendc-kirin-direct-invoke-template**
+  - path: `.skills-cache/cannbot-skills/ops/ascendc-kirin-direct-invoke-template/SKILL.md`
+  - desc: Kirin 端侧 Kernel 直调工程模板，提供经过验证的样例工程（kirin_add_template）和开发指南；仅适用于 Kirin 端侧 SoC，不适用于 Atlas 数据中心芯片（数据中心直调请使用 ascendc-direct-invoke-template）。触发：当用户需要在 Kirin SoC 上创建端侧算子直调工程，或提及"Kirin 直调"、"端侧 Kernel 直调"、"Kirin 算子模板"时使用本 skill。
+
 - **ascendc-kirin-env-check**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-kirin-env-check/SKILL.md`
-  - desc: 麒麟平台（Kirin NPU）环境检查：开发依赖、CANN 包能力（atc→omc 与 camodel sim 两条独立能力线）、设备连接。触发关键词：麒麟环境检查、Kirin 环境、端侧环境检查、鸿蒙开发环境、kirin、harmony。
+  - desc: Kirin 端侧（麒麟 NPU）开发环境检查：只读校验宿主机依赖、当前 CANN 包的 atc→omc 与 camodel sim 双能力，以及 hdc 设备连接与芯片型号识别。触发场景：麒麟环境检查、Kirin 端侧开发前环境核验、鸿蒙 NPU 开发环境排查、E20002 或 camodel aclInit 500000 环境定位时使用。
+
+- **ascendc-kirin-performance-best-practices**
+  - path: `.skills-cache/cannbot-skills/ops/ascendc-kirin-performance-best-practices/SKILL.md`
+  - desc: Kirin 端侧 NPU Ascend C 算子性能优化最佳实践库：按性能瓶颈（mte2/mte3/fixpipe/cube/vector/scalar/sync/memory-capacity/startup-and-balance）与芯片代际组织优化经验、参考代码与实测案例，供优化设计与实施阶段查询。 仅适用于 Kirin 端侧 SoC（Kirin9030/KirinX90 等），不适用于 Atlas 数据中心芯片（910B/950 等，数据中心请使用 ascendc-performance-best-practices）。 触发：查询 Kirin 算子某类性能瓶颈的优化经验与参考实...
 
 - **ascendc-mc2-best-practice**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-mc2-best-practice/SKILL.md`
@@ -1761,8 +1797,7 @@ environments, avoiding import torch coredumps from compiler ...
 - **ascendc-precision-debug**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-precision-debug/SKILL.md`
   - desc: Ascend（昇腾）算子精度问题定位与修复：NPU 输出与 golden 比对超差/不一致时，按"口径确认 → 误差形态 → 最小复现 → 二分定界 → 模式匹配 → 源码深潜 → 修复回归 → 报告交付"流程定位根因。
-适用于：算子精度/正确性调试、精度问题修复、aclnn/单算子比对失败、误差形态分析、精度超差修复。不适用于：算子编译/构建失败、性能调优、未定界到单个算子的整网推理异常。
-
+适用于：算子精度/正确性调试、精度问题修复、aclnn/单算子比对失败、误差形态分析、精度超差修复；通算融合算子（通信+计算融合，如 MC2 系列：AllGatherMatmul / AlltoAllMatmul / MatmulReduceScatter / MoeDistribute / mega_moe 等）多卡精度问题（特定 world size 失败、跨 ra...
 
 - **ascendc-regbase-best-practice**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-regbase-best-practice/SKILL.md`
@@ -1778,7 +1813,7 @@ environments, avoiding import torch coredumps from compiler ...
 
 - **ascendc-runtime-debug**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-runtime-debug/SKILL.md`
-  - desc: Ascend C 算子运行时错误调试技能。用于处理算子运行时问题：(1) aclnn 返回错误码（161xxx/361xxx/561xxx，包括环境配置、Tiling、Kernel 查找等错误），(2) 需要解析 plog 日志定位问题。触发关键词：运行时错误、错误码、Tiling错误、Kernel查找失败、环境变量、plog。
+  - desc: Ascend C 算子运行时错误调试技能。用于处理算子运行时问题：(1) aclnn 返回错误码（161xxx/361xxx/561xxx，包括环境配置、Tiling、Kernel 查找等错误），(2) 需要解析 plog 日志定位问题，(3) 通算融合算子（通信+计算融合，如 MC2 系列）外部约束冲突（aclgraph capture / EE1016 / 107030）、容量/规格超限、量化校验与多卡卡死定界。触发关键词：运行时错误、错误码、Tiling错误、Kernel查找失败、环境变量、plog、融合算子、通算融合、MC2、AllGatherMatmul、AlltoAllMat...
 
 - **ascendc-simt-best-practices**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-simt-best-practices/SKILL.md`
@@ -1824,17 +1859,25 @@ environments, avoiding import torch coredumps from compiler ...
   - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-best-practice/SKILL.md`
   - desc: 为 CANNBotDSL 算子提供整体实现、局部写法和生产代码最佳实践。当需要职责划分、Host 约束校验、RingBuffer/同步/布局、注册与适配、编译启动、AICPU 负载均衡 metadata、VF 向量计算或命名建议时使用。
 
+- **cannbot-dsl-code-impl**
+  - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-code-impl/SKILL.md`
+  - desc: 当需要实现并验证 CANNBot DSL 算子，或对已验收的生产实现进行独立局部性能调优时使用。
+
 - **cannbot-dsl-code-reviewer**
   - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-code-reviewer/SKILL.md`
-  - desc: 检视调用方提供的 CANNBotDSL 算子代码，依据真实调用链核查生产执行约束、计算与导出路径，以及命名、魔数和可读性。当用户要求 DSL 代码审查、检视实现或复核 PR 时使用。
+  - desc: 检视 CANNBotDSL 算子的生产执行约束、编码规范与可读性，核查调用链、包结构、公共接口、编译与导出。适用于 DSL 代码审查、算子包检视或 PR 复核。
 
 - **cannbot-dsl-env-check**
   - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-env-check/SKILL.md`
   - desc: 当需要检查 CANNBotDSL 开发环境，或诊断导入、翻译、编译及 NPU 不可用问题时使用；输出环境诊断结果、可用能力与限制。
 
+- **cannbot-dsl-mc2-perf-analysis**
+  - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-mc2-perf-analysis/SKILL.md`
+  - desc: 当需要诊断 CANNBot DSL 通算融合算子的性能瓶颈或评估优化空间时使用。结合源码与执行证据，按需分析计算流、跨 Rank 数据依赖、等待、通算重叠和关键路径。支持独立诊断和迭代优化复核。纯计算、独立通信和分离调用不触发。
+
 - **cannbot-dsl-op-design**
   - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-op-design/SKILL.md`
-  - desc: 根据算子规格编写分文件设计文档：数学语义、接口契约、形状与数据类型推导、算法与执行路径、任务调度、资源预算、同步及验证方案。当需要从算子规格形成方案或修订设计文档时使用。
+  - desc: 当需要在 CANNBot DSL 算子联合开发中选择算法、任务切分与流水时使用。可借助范式推导计算流，用 OpModel 比较难以判断的方案，或结合原型与实测确定配置。
 
 - **cannbot-dsl-spec-gen**
   - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-spec-gen/SKILL.md`
@@ -1843,10 +1886,6 @@ environments, avoiding import torch coredumps from compiler ...
 - **cannbot-dsl-test-generator**
   - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-test-generator/SKILL.md`
   - desc: 当需要设计、补充或校验 CANNBotDSL 算子测试，或生成独立 CPU Golden 与测试入口时使用；根据调用方提供的规格、设计及实现单元检验义务生成黑盒、白盒、TDD 用例及用户性能 case 的标准化及校验结果。
-
-- **cannbot-dsl-unit-planner**
-  - path: `.skills-cache/cannbot-skills/ops/cannbot-dsl-unit-planner/SKILL.md`
-  - desc: 根据 CANNBotDSL 算子的规格和调用方提供的设计资料，规划有依赖关系、可实现并独立验收的纵向实现 Unit，识别关键能力缺口和设计偏离风险，输出 U*.yaml。当用户要求拆分算子实现任务或编写 Unit 时使用。
 
 - **cannbot-skill-reviewer**
   - path: `.skills-cache/cannbot-skills/infra/cannbot-skill-reviewer/SKILL.md`
@@ -1898,7 +1937,7 @@ environments, avoiding import torch coredumps from compiler ...
 
 - **catlass-python-knowledge-upgrade**
   - path: `.skills-cache/cannbot-skills/community/ops/catlass-python-knowledge-upgrade/SKILL.md`
-  - desc: 维护 catlass-python-generator 知识库与版本基线。当用户提到 catlass 新版本发布、v2.3、ascend-catlass-python 升级、知识库更新、API 矩阵、样例路径失效或知识库漂移时使用；本版本不使用状态机脚本，按文本清单推进。
+  - desc: 维护 catlass-python-generator 知识库与版本基线。当用户提到 catlass 新版本发布、v2.3、ascend-catlass 升级、知识库更新、API 矩阵、样例路径失效或知识库漂移时使用；本版本不使用状态机脚本，按文本清单推进。
 
 - **catlass-python-optimize**
   - path: `.skills-cache/cannbot-skills/community/ops/catlass-python-optimize/SKILL.md`
@@ -1906,7 +1945,15 @@ environments, avoiding import torch coredumps from compiler ...
 
 - **catlass-python-workflow**
   - path: `.skills-cache/cannbot-skills/community/ops/catlass-python-workflow/SKILL.md`
-  - desc: Use when the user asks for any CATLASS Python operator task (design, implementation, debugging, benchmark, optimization, knowledge) or mentions catlass.tla, to route stages and apply the gate-checked workflow rules before any other catlass-python skill runs. 当用户提及 CATLASS Python 算子开发、实现、复现、调试、精度对...
+  - desc: Use when the user asks for any CATLASS Python operator task (design, implementation, debugging, benchmark, optimization, knowledge), including CATCCOS communication, tla_dist, SHMEM, multi-rank communication or MegaMoE, or mentions catlass.tla, to route stages and apply the gate-checked workflow ...
+
+- **cpu-schedule-debugger**
+  - path: `.skills-cache/cannbot-skills/runtime/cpu-schedule-debugger/SKILL.md`
+  - desc: 定位 CPU 调度框架相关问题。触发场景包括：调度超时、资源分配异常、tsd 初始化失败等调度框架问题。
+
+- **distributed-profiling**
+  - path: `.skills-cache/cannbot-skills/ops/ops-profiling/distributed-profiling/SKILL.md`
+  - desc: ops-profiling 子技能。当用户需要采集或复核单机多卡分布式算子的核内 PipeTimeline、指令级 InstrTimeline，分析各 Rank 的下发偏差，或排查多 Rank Replay 超时、丢数、插桩精度异常及 msopprof-pipe 适配问题时触发。常规计时、加速比和 PipeUtilization 使用 ops-profiling。
 
 - **docs-aclnn-api-review**
   - path: `.skills-cache/cannbot-skills/ops/ascendc-docs-review/docs-aclnn-api-review/SKILL.md`
@@ -1926,13 +1973,10 @@ environments, avoiding import torch coredumps from compiler ...
 
 - **docs-basic-aicheck**
   - path: `.skills-cache/cannbot-skills/infra/docs-common-review/docs-basic-aicheck/SKILL.md`
-  - desc: 对Ascend生态开发文档、API文档等Markdown（MD）文档进行质量检查，确保其质量、结构完整性、语言通顺性、规范性与正确性。适用于对"一段Markdown内容、一个Markdown文档、多个Markdown文档（包输入一个文档目录）"三种场景下Markdown内容的语法规范性检查和内容正确性检查，并输出结构化问题列表及修改建议。当用户提到以下场景时触发：
-- 检查/质检/审核 Markdown 文档写作风格一致性检查
-- Markdown 内容一致性检查
-- Markdown 内容冗余性检查
-- Markdown 内容可读性检查
-- Markdown 代码段可读性检查
-- M...
+  - desc: 对Ascend生态开发文档、API文档等Markdown（MD）文档进行质量检查，确保其质量、结构完整性、语言通顺性、规范性与正确性。适用于对"一段Markdown内容、一个Markdown文档、多个Markdown文档（含输入一个文档目录）"三种场景下Markdown内容的语法规范性检查和内容正确性检查，并输出结构化问题列表及修改建议。当用户提到以下场景时触发：
+- Markdown 中文错别字检查（漏写字、拼写错误、形近字、音近字，含代码注释内错别字）
+- Markdown 重复字/单词检查（连续重复的中文字与英文单词，脚本候选＋LLM 复核）
+- 检查/质检/审核 Markdown...
 
 - **docs-branch-update**
   - path: `.skills-cache/cannbot-skills/infra/docs-branch-update/SKILL.md`
@@ -1940,16 +1984,15 @@ environments, avoiding import torch coredumps from compiler ...
 
 - **docs-common-review**
   - path: `.skills-cache/cannbot-skills/infra/docs-common-review/SKILL.md`
-  - desc: 通用文档质检统一入口（hub）：按 门禁 / 全量 / 自定义 三种本地模式编排 9 项检查能力（markdownlint、HTML 标签闭合、链接有效性、资源存在性、单词拼写、文件命名、标点符号、合规、AI 语义检查），统计各检查项执行耗时，聚合为统一 JSON 质检报告（级别统计 + 门禁判定 + 耗时统计），产物落在待检文档同级 output/ 目录，互不依赖的检查（脚本项与模型项）在同一条消息中并发执行，汇报后按用户选择导出 csv/md；另支持 PR 文档检视（检视PR / PR 文档检查：自动定位 GitCode PR 变更 .md → 复用本地检查引擎 → diff 红线过...
+  - desc: 通用文档质检统一入口（hub）：按 门禁 / 全量 / 自定义 三种本地模式编排 9 项检查能力（markdownlint、HTML 标签闭合、链接有效性、资源存在性、单词拼写、文件命名、标点符号、合规、AI 语义检查），统计各检查项执行耗时，聚合为统一 JSON 质检报告（级别统计 + 门禁判定 + 耗时统计），产物落在本技能安装目录 output/ 下（单槽覆盖；中间产物在系统临时目录会话工作区，收尾整体清理），互不依赖的检查（脚本项与模型项）在同一条消息中并发执行，汇报后按用户选择导出 csv/md；另支持 PR 文档检视（检视PR / PR 文档检查：自动定位 GitCode P...
 
 - **docs-compliance-check**
   - path: `.skills-cache/cannbot-skills/infra/docs-common-review/docs-compliance-check/SKILL.md`
   - desc: 对Ascend生态开发文档、API文档等Markdown（MD）文档进行合规性质检，基于预设规则检测文档中的规范性问题。适用于对"一段Markdown内容、一个Markdown文档、多个Markdown文档（包输入一个文档目录）"三种场景下Markdown内容的语法规范性检查和内容正确性检查，并输出结构化问题列表及修改建议。当用户提到以下场景时触发：
 - 检查/质检/审核 Markdown 文档是否符合合规性规范
 - Markdown 内容规范性检查
-- Markdown 文档术语、表格、隐私合规性检查
-- Markdown 公式格式/公式语法（LaTeX）合规性检查
-- Markdow...
+- Markdown 文档术语、表格、隐私信息合规性检查
+- Markdown 公式合规性检查（LaTeX 语法、公式定界符格式、正文裸 ...
 
 - **docs-diagram-check**
   - path: `.skills-cache/cannbot-skills/infra/docs-common-review/docs-diagram-check/SKILL.md`
@@ -2041,6 +2084,10 @@ environments, avoiding import torch coredumps from compiler ...
 - **ge-stream-log-analysis**
   - path: `.skills-cache/cannbot-skills/graph/ge-stream-log-analysis/SKILL.md`
   - desc: Analyze GE/CANN compile and runtime stream logs with optional GE repository context. Use when a user asks for static or dynamic stream-allocation evidence, runtime stream requests, or mapping compile logical stream IDs to runtime RT stream IDs. Reports evidence with file paths and line numbers.
+
+- **ge-symbolic-failure-diagnose**
+  - path: `.skills-cache/cannbot-skills/graph/ge-symbolic-failure-diagnose/SKILL.md`
+  - desc: 昇腾 GE 图编译符号推导 / 符号计算失败诊断。触发条件（Use when）：用户提供 ge_compiler / atc / plog 日志或 dump，反馈符号推导失败、Symbol infer unsupported、 符号计算失败、Symbol compute unsupported、GuardMiss、JIT 反复编译、autofuse 未融合、 动态 shape 精度异常，或怀疑某算子符号 Shape / SymbolicValue 推导错误，需要定位 根因算子、失败阶段和定界结论时使用。覆盖流程准入、输入符号化、Shape 推导、值计算、 guard 生成与运行期匹配五个...
 
 - **ge-symbolic-op-development**
   - path: `.skills-cache/cannbot-skills/graph/ge-symbolic-op-development/SKILL.md`
@@ -2254,17 +2301,17 @@ environments, avoiding import torch coredumps from compiler ...
   - path: `.skills-cache/cannbot-skills/ops/npu-arch/SKILL.md`
   - desc: Ascend NPU 架构知识查询技能。通过芯片型号映射、架构代际划分和 archXX 特性说明，帮助判断目标平台能力、特性支持与条件编译策略。当需要确认芯片型号、NpuArch/SocVersion、架构差异、特性支持或编译分支条件时使用。
 
-- **npu-objdump-toolkit**
-  - path: `.skills-cache/cannbot-skills/tools/npu-objdump-toolkit/SKILL.md`
-  - desc: 使用 npu-objdump/msobjdump 分析 Ascend 算子编译产物。触发：查看元数据、提取 device ELF、反汇编 AIC/AIV 指令，或结合报错日志中的异常 PC 定位指令时。
-
 - **openlibing-ssh-bug-reporter**
   - path: `.skills-cache/cannbot-skills/community/ops/openlibing-ssh-bug-reporter/SKILL.md`
   - desc: 为 openLiBing ResourceManager (VS Code / CodeBuddy 远程开发扩展) 的 SSH 连接问题生成标准化的 Bug 报告、Issue 与 PR 描述。当用户提到该扩展 SSH 连接失败、要提 issue、要提 PR、要写 bug 报告时使用。
 
+- **ops-design-fusion-paradigms**
+  - path: `.skills-cache/cannbot-skills/ops/ops-design-fusion-paradigms/SKILL.md`
+  - desc: 为融合算子设计工作流提供分阶段 Python IR 编写规则、结构校验器和参考样例。由工作流在构建或审核各阶段 IR 时使用。
+
 - **ops-design-paradigms**
   - path: `.skills-cache/cannbot-skills/ops/ops-design-paradigms/SKILL.md`
-  - desc: 当需要设计或修订 Broadcast、Reduction、ArgReduce、Contraction 等算子范式方案，叠加 NumericalStable 数值稳定化或 DynamicShape 值依赖契约，或查询对应算法、资源规划、语言实现约束和故障经验时使用；提供 AscendC regbase 与 CANNBotDSL 的设计依据、适用条件和验证要点。
+  - desc: 当需要设计或修订 Broadcast、Reduction、ArgReduce、Contraction、Spectral 等算子范式方案，叠加 NumericalStable 数值稳定化或 DynamicShape 值依赖契约，或查询对应算法、资源规划、语言实现约束和故障经验时使用；提供 AscendC regbase 与 CANNBotDSL 的设计依据、适用条件和验证要点。
 
 - **ops-error-code-remediation**
   - path: `.skills-cache/cannbot-skills/ops/ops-error-code-remediation/SKILL.md`
@@ -2272,19 +2319,31 @@ environments, avoiding import torch coredumps from compiler ...
 
 - **ops-kirin-device-verify**
   - path: `.skills-cache/cannbot-skills/ops/ops-kirin-device-verify/SKILL.md`
-  - desc: 麒麟（Kirin）端侧设备验证：串联算子编译、ONNX/golden 生成、atc 转 OMC、HAP 与 hdc 部署、设备推理、输出回传与精度比对的全流程。触发场景：算子在麒麟设备上做端到端验证、HAP 推理、output0.bin 精度比对时使用。
+  - desc: Kirin（麒麟）端侧算子设备验证：串联算子编译、vendor 重装、ONNX/golden 生成、atc 转 OMC 与来源验真、HAP 与 hdc 部署推理、输出回传与精度比对全流程。触发场景：自定义算子在麒麟设备上做端到端功能/精度验证、HAP 推理、output0.bin 比对或端侧 OMC 转换排障时使用。
+
+- **ops-kirin-perf-analysis**
+  - path: `.skills-cache/cannbot-skills/ops/ops-kirin-perf-analysis/SKILL.md`
+  - desc: 当需要对 Kirin 端侧直调算子做性能诊断与瓶颈定位时使用（只读分析，不修改代码、不重新采集）。仅适用于 Kirin 端侧 SoC，不适用于 Atlas 数据中心芯片。
+
+- **ops-kirin-perf-collection**
+  - path: `.skills-cache/cannbot-skills/ops/ops-kirin-perf-collection/SKILL.md`
+  - desc: 为 Kirin 直调算子采集可复用的性能数据：按方法目录选择采集方法，运行 _sim 并保留 camodel log（CAMODEL_LOG_PATH），用 msopprof simulator 从 sim_log 导出 trace.json，并记录 collect-manifest。只负责采集与产物验证，产物供后续性能分析使用。触发：Kirin 端侧算子需要采集性能数据、保留 camodel log 或导出 trace 时使用。仅适用于 Kirin 端侧 SoC，不适用于 Atlas 数据中心芯片。
 
 - **ops-kirin-simulator**
   - path: `.skills-cache/cannbot-skills/ops/ops-kirin-simulator/SKILL.md`
-  - desc: Kirin 平台 NPU 仿真器技能。提供 CANN Simulator 的使用指导，包括精度仿真、性能仿真。当 Kirin 平台无 NPU 硬件需要仿真验证算子功能，或误用 npusim 报不支持该 SoC 时使用。
+  - desc: Kirin 平台 NPU 仿真器技能。提供 CANN Simulator 的使用指导，包括精度仿真、性能仿真；仅适用于 Kirin 端侧 SoC，不适用于 Atlas 数据中心芯片。当 Kirin 平台无 NPU 硬件需要仿真验证算子功能，或误用 npusim 报不支持该 SoC 时使用。
 
 - **ops-mssanitizer**
   - path: `.skills-cache/cannbot-skills/ops/ops-mssanitizer/SKILL.md`
-  - desc: 使用mssanitizer对Ascend C和Triton算子执行内存访问、泄漏、未初始化、竞争与同步检查，自动识别工程类型，运行可复现用例并生成结构化报告。适用于开发完成后的主动内存安全验证和已知内存异常复核；不用于一般崩溃、性能或精度问题诊断。
+  - desc: 使用mssanitizer对Ascend C和Triton算子执行内存访问、泄漏、未初始化、竞争与同步检查，自动识别工程类型，运行可复现用例并生成结构化报告。适用于开发完成后的主动内存安全验证和已知内存异常复核；不用于一般崩溃、性能或精度问题诊断。支持结合检测证据区分算子缺陷与 mssanitizer 工具误报。
 
 - **ops-opmodel-toolkit**
   - path: `.skills-cache/cannbot-skills/ops/ops-theoretical-performance-estimation/ops-opmodel-toolkit/SKILL.md`
-  - desc: 适用于基于 shape 或公式评估算子性能下界与有限批次耗时。用 OpModel 计算分组 Roofline，运行公共或自建模型的完整 case，评估和优化分核、DAG 与 VF 指令流，分析 trace 并生成实现设计。
+  - desc: 使用 OpModel 从公式、shape 或现有 kernel 建立算子模型，估算性能下界和候选耗时，评估完整 case，搜索算法、分核、VF 和细阶段流水。适用于硬件配置核对、trace 与利用率分析、联合优化、模型验收和 DESIGN.md 开发交接。
+
+- **ops-perf-diff**
+  - path: `.skills-cache/cannbot-skills/community/ops/ops-perf-diff/SKILL.md`
+  - desc: 算子改动前后性能回归对比（standalone）。当用户修改完算子代码后，需要对比修改前（基线）与修改后的上板性能、判断本次改动是否影响算子性能、定位性能回归的用例、生成性能对比/回归报告时触发。采集全部复用 cannbot 自带的 ops-profiling，本 skill 只负责改前/改后编排、结果对比与报告。关键词：改动前后性能、性能前后对比、性能回归、性能 diff、before/after 性能、是否影响性能、性能变化报告。
 
 - **ops-perf-routing-plan**
   - path: `.skills-cache/cannbot-skills/community/ops/ops-perf-routing-plan/SKILL.md`
@@ -2316,7 +2375,7 @@ environments, avoiding import torch coredumps from compiler ...
 
 - **ops-theoretical-performance-estimation**
   - path: `.skills-cache/cannbot-skills/ops/ops-theoretical-performance-estimation/SKILL.md`
-  - desc: 从算子设计或计算流估算性能、分析瓶颈并比较方案，适用于设计期性能目标制定及 OpModel 建模与优化任务。提供 Ascend950 RegBase 纯 Vector Roofline 估算，以及 OpModel 建模、性能评估、DAG 寻优、联合寻优、空泡与数据流分析和设计文档生成；OpModel 支持范围取决于实际 wheel、模型与硬件配置。
+  - desc: 从算子设计或计算流估算性能、分析瓶颈并比较方案，适用于设计期性能目标制定及 OpModel 建模与优化任务。提供 Ascend950 RegBase 纯 Vector Roofline 估算，以及 OpModel 建模、下界与候选估时、分核和流水搜索、联合优化、诊断及设计交接；OpModel 支持范围取决于实际 wheel、模型与硬件配置。
 
 - **perf-analyzer**
   - path: `.skills-cache/cannbot-skills/ops/pypto-op-perf-tune/perf-analyzer/SKILL.md`
@@ -2337,6 +2396,10 @@ environments, avoiding import torch coredumps from compiler ...
 - **pypto-docs-search**
   - path: `.skills-cache/cannbot-skills/ops/pypto-docs-search/SKILL.md`
   - desc: 检索普通 PyPTO（Tensor）算子开发资源——API 文档、按错误码排障、教程/安装/工具文档、算子参考实现与 golden。当要查 PyPTO 文档、读算子或 API 用法、按错误码排障、找算子参考实现或 golden、或问"这份资源在哪、有哪些"时使用，即使没明说"文档站"也应触发。触发关键词：查 PyPTO 文档、错误码排障、API 用法、算子参考实现、golden。
+
+- **pypto-framework-debug**
+  - path: `.skills-cache/cannbot-skills/ops/pypto-framework-debug/SKILL.md`
+  - desc: PyPTO 框架开发与测试中的报错分析技能。Use when 用户正在开发或测试 PyPTO 框架本身，需要分析其中出现的报错：修改 PyPTO 框架源码（如 function、pass、codegen、machine 等组件）后验证修改，或在运行 PyPTO 框架自身的测试（如回归测试、提测测试）时出现失败，需要根据测试产生的日志定位根因，并判断报错是 PyPTO 框架的缺陷，还是测试用例中算子的写法问题。日志中常见的有 PyPTO 报出的以 F 开头的错误码（ErrCode）、aicore 或 aicpu 异常、编译卡死（COMPILE_MONITOR）、PyPTO 进程崩溃（hos...
 
 - **pypto-general-debug**
   - path: `.skills-cache/cannbot-skills/ops/pypto-general-debug/SKILL.md`
@@ -2410,8 +2473,8 @@ environments, avoiding import torch coredumps from compiler ...
   - path: `.skills-cache/cannbot-skills/runtime/runtime-llt-generator/SKILL.md`
   - desc: 为 CANN Runtime 的指定接口、函数、分支、缺陷或当前代码变更设计、编写并验证 LLT，支持通过 coverage_threshold 指定覆盖率门槛，未指定时默认 80%。用户要求“写对应的 LLT”“生成对应的 LLT”“补充或新增 LLT/单测”“为缺陷写回归用例”时使用；不用于仅筛选、运行、复跑、解释或审查已有 LLT、生成 gtest_filter 或只查看既有覆盖率报告。
 
-- **runtime_migration**
-  - path: `.skills-cache/cannbot-skills/runtime/runtime_migration/SKILL.md`
+- **runtime-migration**
+  - path: `.skills-cache/cannbot-skills/runtime/runtime-migration/SKILL.md`
   - desc: 将用户合法拥有或已获授权的 CUDA 应用中的 Runtime 层迁移到 CANN Runtime，包括 API、类型、错误码、初始化、内存、stream、event、IPC、构建配置和兼容层适配。仅在处理 Runtime 层迁移或可行性分析时使用；不迁移 CUDA kernel、device helper 或任何算子实现。
 
 - **samples**
@@ -2508,7 +2571,7 @@ Use when:
 
 - **tool-atc**
   - path: `.skills-cache/cannbot-skills/tools/tool-atc/SKILL.md`
-  - desc: ATC（Ascend Tensor Compiler）模型转换：框架网络模型或单算子描述文件转 om 离线模型，含参数选型与报错排查。触发场景：用户提到 atc、模型转换、onnx/caffe/tensorflow 转 om、单算子转离线模型、转换报错时使用。
+  - desc: ATC（Ascend Tensor Compiler）模型转换工具：将开源框架网络模型或单算子描述文件转换为 om/omc 离线模型，含参数选型与转换报错排查。触发场景：用户提到 atc、模型转换、onnx/caffe/tensorflow/mindspore 转 om 或 omc、单算子描述文件转换、precision_mode 或 atc 转换报错时使用。
 
 - **tool-exception-dump**
   - path: `.skills-cache/cannbot-skills/tools/tool-exception-dump/SKILL.md`
@@ -2517,7 +2580,7 @@ Use when（满足任一强信号即触发）：当用户提到 aicore error、ai
 
 - **tool-hdc**
   - path: `.skills-cache/cannbot-skills/tools/tool-hdc/SKILL.md`
-  - desc: hdc（HarmonyOS Device Connector）命令行：设备连接、HAP 安装/卸载、文件传输、shell、日志与错误码排查。触发场景：用户提到 hdc、设备连接/调试、向麒麟设备推拉文件、安装 HAP、抓取 hilog、执行设备端 shell 时使用。
+  - desc: hdc（HarmonyOS Device Connector）命令行调试工具：设备连接、HAP 安装/卸载、文件传输、shell、日志抓取与错误码排查。触发场景：用户提到 hdc、HarmonyOS 设备连接/调试、设备推拉文件、安装或卸载 HAP、抓取 hilog、执行设备端 shell 或排查 hdc 错误码时使用。
 
 - **tool-msaicerr**
   - path: `.skills-cache/cannbot-skills/tools/tool-msaicerr/SKILL.md`
@@ -2534,6 +2597,10 @@ Use when（满足任一强信号即触发）：当用户提到 aicore error、ai
 - **tool-npu-compute**
   - path: `.skills-cache/cannbot-skills/tools/tool-npu-compute/SKILL.md`
   - desc: 用于 npu-compute 的指标查询、采集、报告解包和结果解释，包括 PerformanceHints 性能提示、SourceCounter、PmSampling、Roofline、SIMT Warp Occupancy 和 Application Replay 通信分析。也适用于明确要求采集 Ascend NPU 指标或解读其 .npu-rep、PipeTrace.json 等产物的请求。
+
+- **tool-npu-objdump**
+  - path: `.skills-cache/cannbot-skills/tools/tool-npu-objdump/SKILL.md`
+  - desc: 使用 npu-objdump/msobjdump 分析 Ascend 算子编译产物。触发：查看元数据、提取 device ELF、反汇编 AIC/AIV 指令，或结合报错日志中的异常 PC 定位指令时。
 
 - **tools-npu-debug-api**
   - path: `.skills-cache/cannbot-skills/tools/tools-npu-debug-api/SKILL.md`
@@ -2597,7 +2664,7 @@ Use when（满足任一强信号即触发）：当用户提到 aicore error、ai
 
 - **triton-op-verifier**
   - path: `.skills-cache/cannbot-skills/ops/triton-op-verifier/SKILL.md`
-  - desc: 算子代码验证 Skill — 按照标准验证流程验证生成的内核代码。 创建验证项目文件，调用 scripts/verify.py 运行验证，验证通过后 调用 scripts/benchmark.py 进行性能测试并收集结果。 触发：当用户需要验证 Triton 算子代码功能正确性或采集其性能数据时使用。
+  - desc: 算子代码验证 Skill — 按照标准验证流程验证生成的内核代码。 创建验证项目文件，调用 scripts/verify.py 运行验证，验证通过后 调用 scripts/benchmark.py 进行性能测试并收集结果。 任务带 `_dist.json` 时改用 scripts/fused_verify.py / scripts/fused_bench.py。 触发：当用户需要验证 Triton 算子代码功能正确性或采集其性能数据时使用。
 
 
 - **triton-precision-debug**
