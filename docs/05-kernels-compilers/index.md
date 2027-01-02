@@ -4,7 +4,7 @@ domain: kernels-compilers
 status: draft
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-10-12
+updated: 2026-12-17
 ---
 
 # Kernel、算子与编译优化
@@ -60,6 +60,9 @@ updated: 2026-10-12
 ## 专题入口
 
 - [Attention 机制与计算模式](attention-computation-patterns.md)：区分 attention pattern、exact/approx、kernel 实现和 KV Cache 管理，理解 Dense/Sparse/Flash/PagedAttention、MHA/MQA/GQA/MLA、Prefill/Decode、长上下文、显存 IO 和 benchmark 方法。
+- [DSA 与跨层索引复用](deepseek-sparse-attention.md) · 从 Lightning Indexer 打分与 Top-K 算例出发，比较 DeepSeek-V3.2、V4、V4.1-Flash 和 GLM-5.3 的候选范围、KV 与下标复用。
+- [算子下发与同步](operator-dispatch-sync.md) · 通过 NPU 张量视图、标量回传、布尔索引和缓冲区复用，定位 CPU 下发、D2H 同步与 H2D 开销。
+- [推理图模式与重放档位](graph-replay.md) · 对照 Eager、分段图和整图，从投机验证与混合 batch 的 token 数推导捕获档位，评估填充与资源成本。
 - [Triton Kernel 编程](triton.md)：面向 AI workload 的手写 Kernel，覆盖 block program、Triton 编译器、Triton AI 算子生成、JIT specialization、launch grid、tiling、资源模型、数值、autotune、PyTorch/Inductor 集成和端到端 benchmark。
 - [TorchInductor 与 PyTorch 编译栈](torchinductor.md)：面向 `torch.compile`、TorchDynamo、FX/ATen 图、AOTAutograd、Inductor lowering/fusion/scheduler/codegen、guard/recompile、dynamic shape、CUDA Graph、AOTInductor、生产上线和性能调试。
 - [MLIR 与 AI 编译 IR](mlir-ai-compiler-ir.md)：理解为什么 AI 编译需要多层 IR、dialect、lowering、bufferization、vector/GPU 后端，以及它和 Triton、TorchInductor、TileLang、MegaKernel 的关系。

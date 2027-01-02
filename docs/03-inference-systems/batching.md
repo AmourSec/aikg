@@ -3,8 +3,11 @@ title: Batching
 domain: inference-systems
 status: draft
 owner: maintainers
+authors:
+  - alan
+  - Ikarosy
 license: CC-BY-4.0
-updated: 2026-06-08
+updated: 2026-12-17
 ---
 
 # Batching
@@ -125,6 +128,23 @@ Decode batching 主要处理逐 token 生成：
 - 输出长度不同，请求会不断进入和退出 batch。
 
 因此，系统经常要处理 mixed workload：一边有新请求需要 Prefill，一边有老请求需要 Decode。调度器要决定：现在是先处理新的长 prompt，还是先让正在 streaming 的请求继续出 token。
+
+### 混合 batch 中的 Chunked Prefill 预算
+
+[切换固定批次和连续批次，调整每轮 token 预算](../assets/ai-infra/continuous-batching.html)。假设最多同时运行两条请求，A 先结束，B 还在 Decode，C 等待 Prefill。连续批处理允许 C 在下一轮补位。是否能加入，还要检查本轮可计算的 token 数和可用 KV 空间。
+
+再看一个三请求例子。两条 Decode 先占预算，第三条请求还有 100 个 prompt token。采用 Chunked Prefill 时，只处理放得下的那段，保留该请求的 KV 和进度，下一轮继续。
+
+| 本轮 token 上限 | 两条 Decode 的输入 | 本轮 Prefill | 剩余 Prefill |
+| ---: | ---: | ---: | ---: |
+| 16 | 1 + 1 | 14 | 86 |
+| 32 | 1 + 1 | 30 | 70 |
+| 32 | 3 + 1 | 28 | 72 |
+| 64 | 3 + 1 | 60 | 40 |
+
+第三行的 `3 + 1` 表示两条请求的验证或解码输入长度。验证后能接受多少候选要等模型执行完才能知道。三条请求总共处理 `28 + 3 + 1 = 32` 个 token。再由执行器匹配[图重放档位](../05-kernels-compilers/graph-replay.md)。
+
+在 [vLLM 的调度示例](https://docs.vllm.ai/en/latest/configuration/optimization/)中，`max_num_seqs` 限制每轮序列数，`max_num_batched_tokens` 限制每轮处理量，`max_model_len` 约束单请求总长度。已有上下文为 32 和 8,192 的两个请求即使都只追加一个 token，驻留的 KV 也可能相差很大。出现频繁抢占和重算时，联合检查 [KV 占用](kv-cache.md)、[准入策略](scheduling.md)、排队时间、TTFT 和输出间隔。迭代级调度的背景见 [Orca](https://www.usenix.org/conference/osdi22/presentation/yu)。
 
 ## 为什么 Batching 会增加延迟
 

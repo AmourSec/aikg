@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>投机解码（Speculative Decoding）— Batch 视角</title>
+<style>
+:root {
+  --surface-1:      #fcfcfb;
+  --surface-2:      #f9f9f7;
+  --text-primary:   #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted:     #898781;
+  --gridline:       #e1e0d9;
+  --baseline:       #c3c2b7;
+  --border:         rgba(11,11,11,0.10);
+
+  --blue:           #2a78d6;
+  --blue-100:       #cde2fb;
+  --blue-200:       #9ec5f4;
+  --blue-300:       #6da7ec;
+  --blue-500:       #2a78d6;
+  --blue-600:       #184f95;
+
+  --aqua:           #1baf7a;
+  --aqua-100:       #c1efe0;
+
+  --violet:         #4a3aa7;
+  --violet-100:     #e7e5f6;
+
+  --yellow:         #eda100;
+  --yellow-100:     #fef2cd;
+
+  --good:           #0ca30c;
+  --good-bg:        #d4f0d4;
+  --critical:       #d03b3b;
+  --critical-bg:    #fad9d9;
+
+  --radius: 8px;
+  --radius-sm: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-1:      #1a1a19;
+    --surface-2:      #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+
+    --blue:           #3987e5;
+    --blue-100:       #1a3152;
+    --blue-200:       #1e3e64;
+    --blue-300:       #2a78d6;
+    --blue-500:       #6da7ec;
+    --blue-600:       #9ec5f4;
+
+    --aqua:           #199e70;
+    --aqua-100:       #1a3a2e;
+
+    --violet:         #9085e9;
+    --violet-100:     #25223d;
+
+    --yellow:         #c98500;
+    --yellow-100:     #3d2e14;
+
+    --good:           #0ca30c;
+    --good-bg:        #1a3018;
+    --critical:       #e66767;
+    --critical-bg:    #3d1a1a;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-size: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.container {
+  max-width: 960px;
+  width: 100%;
+}
+
+/* Header */
+.header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.header p {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
+/* Step controls */
+.step-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.step-btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.step-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.step-btn.active {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+
+/* Card */
+.card {
+  background: var(--surface-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 32px 28px;
+  margin-bottom: 24px;
+}
+
+.step-description {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.step-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+}
+
+/* ==================== BATCH GRID ==================== */
+.batch-grid-wrapper {
+  overflow-x: auto;
+  margin-bottom: 20px;
+}
+
+.batch-grid {
+  --row-label: 80px;
+  --token-width: 60px;
+  padding: 2px;
+  display: grid;
+  gap: 3px;
+  min-width: fit-content;
+}
+
+/* Grid cell */
+.grid-cell {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--radius-sm);
+  transition: all 0.35s cubic-bezier(0.25, 0.1, 0.25, 1);
+  position: relative;
+}
+
+/* Header cells */
+.grid-header {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  width: 60px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.grid-row-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  width: 70px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 12px;
+  white-space: nowrap;
+}
+
+/* Cell types */
+.cell-prompt {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1.5px solid var(--baseline);
+}
+.cell-draft-input {
+  background: var(--blue-100);
+  color: var(--blue-600);
+  border: 1.5px solid var(--blue-300);
+}
+.cell-predict {
+  background: var(--violet-100);
+  color: var(--violet);
+  border: 2px solid var(--violet);
+  box-shadow: 0 0 0 2px var(--violet-100);
+}
+.cell-accepted {
+  background: var(--good-bg);
+  color: var(--good);
+  border: 1.5px solid var(--good);
+}
+.cell-rejected {
+  background: var(--critical-bg);
+  color: var(--critical);
+  border: 1.5px solid var(--critical);
+}
+.cell-bonus {
+  background: var(--yellow-100);
+  color: var(--yellow);
+  border: 2px dashed var(--yellow);
+  box-shadow: 0 0 0 2px var(--yellow-100);
+}
+/* Cell annotations */
+.cell-badge {
+  position: absolute;
+  top: -7px;
+  right: 0;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+.badge-bonus {
+  background: var(--yellow);
+  color: #fff;
+}
+
+/* Draft mode annotation row (Step 1) */
+.draft-step-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  padding: 2px 0;
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.draft-step-tag.ar-step {
+  width: 100%;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--blue-100);
+  color: var(--blue-600);
+}
+.draft-step-tag.parallel-bracket {
+  background: var(--aqua-100);
+  color: var(--aqua);
+  width: auto;
+  padding: 3px 16px;
+}
+
+/* Legend */
+.legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+  font-size: 14px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+.legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Explanation */
+.explanation {
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
+.explanation strong {
+  color: var(--text-primary);
+}
+.footer-note {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 40px;
+}
+
+/* Scenario toggle row */
+.scenario-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+/* ==================== Compare principle diagrams ==================== */
+.compare-method-panel {
+  margin-bottom: 20px;
+  padding: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.compare-method-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.compare-method-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+.compare-formula {
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", monospace;
+  font-size: 14px;
+  padding: 10px 14px;
+  background: var(--surface-1);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+  color: var(--text-primary);
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+.compare-cases {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 700px) {
+  .compare-cases { grid-template-columns: 1fr; }
+}
+.compare-case {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+}
+.compare-case-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.compare-case-label.accept { color: var(--good); }
+.compare-case-label.reject { color: var(--critical); }
+.compare-token-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.compare-token-row .tok-label {
+  min-width: 52px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.compare-token-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.compare-token-chip.draft {
+  background: var(--blue-100);
+  color: var(--blue-600);
+  border: 1.5px solid var(--blue-300);
+}
+.compare-token-chip.target {
+  background: var(--violet-100);
+  color: var(--violet);
+  border: 1.5px solid var(--violet);
+}
+.compare-token-chip.meta {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1.5px solid var(--baseline);
+  font-size: 13px;
+  font-weight: 600;
+}
+.compare-op {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 8px 0;
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", monospace;
+}
+.compare-result {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.compare-result.accept {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.compare-result.reject {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+
+/* Probability number-line */
+.prob-bar-wrap {
+  margin-top: 12px;
+  padding: 10px 4px 4px;
+}
+.prob-bar-track {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--critical-bg);
+  overflow: visible;
+}
+.prob-bar-accept-zone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--good-bg);
+  border-radius: 7px 0 0 7px;
+  border-right: 2px solid var(--good);
+}
+.prob-marker {
+  position: absolute;
+  top: -18px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", monospace;
+}
+.prob-marker.alpha { color: var(--good); }
+.prob-marker.u { color: var(--yellow); top: 18px; }
+.prob-marker-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  top: 2px;
+  transform: translateX(-50%);
+  border: 2px solid var(--surface-1);
+}
+.prob-marker-dot.alpha { background: var(--good); }
+.prob-marker-dot.u { background: var(--yellow); }
+.prob-bar-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 22px;
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", monospace;
+}
+.prob-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.prob-steps .step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  margin-right: 6px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.prob-step-row {
+  display: flex;
+  align-items: flex-start;
+}
+.article-link {display:inline-block; font-size:14px; margin-bottom:16px; color:var(--blue-600); text-decoration:underline;}
+.container { min-width:0; }
+@media (max-width:600px) {
+  body {padding:12px;}
+  .card {padding:12px;}
+  .step-controls {flex-wrap:wrap;}
+  .compare-case {min-width:0; overflow-x:auto;}
+  .batch-grid {--row-label:32px; --token-width:min(10vw, 54px); gap:2px;}
+  .grid-header, .grid-cell, .grid-row-label {width:100%; height:40px; font-size:13px;}
+  .grid-header {font-size:10px; letter-spacing:0;}
+  .grid-row-label {padding:0; justify-content:center;}
+  .draft-step-tag {font-size:11px;}
+  .draft-step-tag.parallel-bracket {padding:3px;}
+  .cell-badge {right:0; font-size:10px; padding:1px 3px;}
+  .legend {gap:10px;}
+  .step-btn {padding:8px 10px; font-size:14px;}
+  .compare-formula {overflow-wrap:anywhere;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <a class="article-link" href="../../03-inference-systems/speculative-decoding/">← 返回知识库正文</a>
+
+  <!-- Header -->
+  <div class="header">
+    <h1>投机解码（Speculative Decoding）</h1>
+    <p>同一请求的四个因果前缀可以一起验证。沿着五个步骤，观察哪些预测可以提交。</p>
+  </div>
+
+  <!-- Step navigation -->
+  <div class="step-controls">
+    <button class="step-btn active" onclick="showStep(0)">① 起点</button>
+    <button class="step-btn" onclick="showStep(1)">② Draft 生成候选</button>
+    <button class="step-btn" onclick="showStep(2)">③ 展开前缀</button>
+    <button class="step-btn" onclick="showStep(3)">④ Target 并行校验</button>
+    <button class="step-btn" onclick="showStep(4)">⑤ 比对接受</button>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--surface-2);border:1.5px solid var(--baseline)"></div> 已生成 token</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--blue-100);border:1.5px solid var(--blue-300)"></div> Draft 草稿 (′)</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--violet-100);border:2px solid var(--violet)"></div> Target 预测</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--yellow-100);border:2px dashed var(--yellow)"></div> Bonus token</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--good-bg);border:1.5px solid var(--good)"></div> 接受 ✓</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:var(--critical-bg);border:1.5px solid var(--critical)"></div> 拒绝 ✗</div>
+  </div>
+
+  <!-- Main card -->
+  <div class="card" id="mainCard">
+    <div id="stepDescription" class="step-description"></div>
+    <div id="stepSubtitle" class="step-subtitle"></div>
+    <div id="scenarioRow"></div>
+    <div id="vizArea"></div>
+    <div id="phaseBox"></div>
+    <div id="explanation"></div>
+  </div>
+
+  <div class="footer-note">
+    投机解码（Speculative Decoding）&nbsp;·&nbsp;<a href="https://proceedings.mlr.press/v202/leviathan23a.html">Leviathan et al., ICML 2023</a> &nbsp;·&nbsp;Chen et al., 2023
+  </div>
+</div>
+
+<script>
+// Each row represents one causal prefix of the same request.
+const START_TOKENS = 3;
+const DRAFT_COUNT = 3;
+let currentStep = 0;
+let draftMode = 'ar';
+let scenarioMode = 'partial';
+const acceptedCount = {allMatch: 3, partial: 1, allReject: 0};
+
+const stepInfo = [
+  ['从已知前缀开始', '请求 A 已有 0、1、2 三个 token。普通自回归解码一步只推进一个位置。'],
+  ['Draft 提出三个候选', '数字表示位置，撇号表示未经验证的候选。切换草稿模型的生成方式。'],
+  ['展开四个因果前缀', 'A₀ 到 A₃ 分别在已知前缀后接上 0 到 3 个草稿，问号标出待预测的位置。'],
+  ['Target 并行计算四行 logits', '每行只看左侧前缀。紫色数字表示预测位置，是否可以提交还取决于前面的草稿。'],
+  ['在首次拒绝处停止', '选择一个贪心验证场景。图中只保留可用的预测行，数字表示位置，不代表词表 ID。']
+];
+
+function renderGrid() {
+  const step = currentStep;
+  const end = START_TOKENS + acceptedCount[scenarioMode];
+  const cols = step < 2 ? 6 : 7;
+  const rows = step < 2 ? 1 : step === 4 ? acceptedCount[scenarioMode] + 1 : 4;
+  let html = '<div class="batch-grid-wrapper"><div class="batch-grid" style="grid-template-columns:var(--row-label) repeat(' + cols + ',var(--token-width))"><div></div>';
+  for (let c = 0; c < cols; c++) html += '<div class="grid-header">pos ' + c + '</div>';
+  function cell(type, label, badge = '') {
+    return '<div class="grid-cell cell-' + type + '">' + label + badge + '</div>';
+  }
+  for (let r = 0; r < rows; r++) {
+    const label = step < 2 ? '序列' : ['A₀', 'A₁', 'A₂', 'A₃'][r];
+    html += '<div class="grid-row-label">' + label + '</div>';
+    const next = START_TOKENS + r;
+    for (let c = 0; c < cols; c++) {
+      if (c < START_TOKENS) html += cell('prompt', c);
+      else if (step === 1 || c < next) html += cell(step === 4 ? 'accepted' : 'draft-input', c + '′');
+      else if (c !== next) html += '<div></div>';
+      else if (step < 3) html += cell('predict', '?');
+      else if (step === 3) html += cell('predict', c);
+      else if (c < end) html += cell('accepted', c + '′ ✓');
+      else if (c === START_TOKENS + DRAFT_COUNT) html += cell('bonus', c, '<span class="cell-badge badge-bonus">bonus</span>');
+      else html += cell('rejected', c + '′ ✗');
+    }
+  }
+  if (step === 1) {
+    html += '<div style="grid-column:span 4"></div>';
+    if (draftMode === 'ar') {
+      for (let i = 1; i <= DRAFT_COUNT; i++) html += '<span class="draft-step-tag ar-step">第 ' + i + ' 步</span>';
+    } else {
+      html += '<span class="draft-step-tag parallel-bracket" style="grid-column:span 3">一次并行生成</span>';
+    }
+  }
+  return html + '</div></div>';
+}
+
+function refresh() {
+  const $ = id => document.getElementById(id);
+  $('stepDescription').textContent = stepInfo[currentStep][0];
+  $('stepSubtitle').textContent = stepInfo[currentStep][1];
+  $('scenarioRow').innerHTML = renderScenarioRow();
+  $('vizArea').innerHTML = renderGrid();
+  const explanations = [
+    '如果能提前提出几个候选，目标模型就可以在一次 forward 中检查多个位置。',
+    draftMode === 'ar' ? '自回归草稿每步依赖上一个候选。提出三个候选需要三次草稿 forward。' :
+      '能并行预测的草稿模型可以一次提出三个候选。验证仍然遵循因果顺序。',
+    '这四行表示逻辑依赖。实际执行可共享历史 KV，在一次 forward 中处理最后一个已确认 token 和三个草稿，无需复制四份请求。',
+    '第 4 行的预测以三个草稿全部成立为前提。只要有一个被拒绝，后面依赖它的预测就会失效。'
+  ];
+  let content = explanations[currentStep];
+  if (currentStep === 4) {
+    const count = acceptedCount[scenarioMode];
+    const result = {
+      allMatch: '0, 1, 2, 3′, 4′, 5′, 6',
+      partial: '0, 1, 2, 3′, 4',
+      allReject: '0, 1, 2, 3'
+    }[scenarioMode];
+    const correction = count === DRAFT_COUNT ? '全部接受，额外提交位置 6 的 bonus token。' :
+      '位置 ' + (START_TOKENS + count) + ' 的草稿被拒绝。在该位置提交目标模型的 top-1，丢弃后续预测。';
+    content = '<strong>本轮输出 ' + (count + 1) + ' 个 token</strong> · ' + correction +
+      '<br>更新后的序列为 <strong>[' + result + ']</strong>。<br><br>以下是两种验证方法的独立算例。';
+  }
+  $('phaseBox').innerHTML = '<div class="explanation" aria-live="polite">' + content + '</div>';
+  $('explanation').innerHTML = currentStep === 4 ? renderIdComparePrinciple() + renderProbComparePrinciple() : '';
+}
+
+function showStep(step) {
+  currentStep = step;
+  document.querySelectorAll('.step-controls .step-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i === step);
+    btn.setAttribute('aria-pressed', String(i === step));
+  });
+  refresh();
+}
+
+function renderIdComparePrinciple() {
+  return `
+    <div class="compare-method-panel">
+      <div class="compare-method-title">贪心验证 · 比较 Token ID</div>
+      <div class="compare-method-desc">
+        将草稿与目标模型在相同前缀上的 top-1 做比较。
+        只有两者在词表中的 <strong>ID 完全一致</strong> 时，该草稿 token 才被接受；一旦某位不相等，在该位补一个目标 token 并结束本轮。
+      </div>
+      <div class="compare-formula">accept(i) &nbsp;⇔&nbsp; ID(draft<sub>i</sub>) &nbsp;=&nbsp; ID(target<sub>i</sub>)</div>
+      <div class="compare-cases">
+        <div class="compare-case">
+          <div class="compare-case-label accept">接受示例 · pos 3</div>
+          <div class="compare-token-row">
+            <span class="tok-label">Draft</span>
+            <span class="compare-token-chip draft">3′</span>
+            <span class="compare-token-chip meta">id = 142</span>
+          </div>
+          <div class="compare-token-row">
+            <span class="tok-label">Target</span>
+            <span class="compare-token-chip target">3</span>
+            <span class="compare-token-chip meta">id = 142</span>
+          </div>
+          <div class="compare-op">142 &nbsp;=&nbsp; 142 &nbsp;✓</div>
+          <div class="compare-result accept">✓ 接受草稿 3′</div>
+        </div>
+        <div class="compare-case">
+          <div class="compare-case-label reject">拒绝示例 · pos 4</div>
+          <div class="compare-token-row">
+            <span class="tok-label">Draft</span>
+            <span class="compare-token-chip draft">4′</span>
+            <span class="compare-token-chip meta">id = 142</span>
+          </div>
+          <div class="compare-token-row">
+            <span class="tok-label">Target</span>
+            <span class="compare-token-chip target">4</span>
+            <span class="compare-token-chip meta">id = 891</span>
+          </div>
+          <div class="compare-op">142 &nbsp;≠&nbsp; 891 &nbsp;✗</div>
+          <div class="compare-result reject">✗ 拒绝草稿 4′，改用 Target</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderProbComparePrinciple() {
+  // Worked examples with concrete probabilities
+  // Accept: q_D=0.40, q_T=0.35 → α=0.875; u=0.42 → accept
+  // Reject: q_D=0.50, q_T=0.10 → α=0.20;  u=0.65 → reject
+  const cases = [
+    {
+      kind: 'accept',
+      title: '接受示例 · pos 3',
+      token: '3′',
+      qD: 0.40,
+      qT: 0.35,
+      alpha: 0.875,
+      u: 0.42,
+    },
+    {
+      kind: 'reject',
+      title: '拒绝示例 · pos 4',
+      token: '4′',
+      qD: 0.50,
+      qT: 0.10,
+      alpha: 0.20,
+      u: 0.65,
+    },
+  ];
+
+  const casesHtml = cases.map(c => {
+    const alphaPct = c.alpha * 100;
+    const uPct = (c.u * 100).toFixed(0);
+    const accepted = c.alpha > c.u;
+    return `
+      <div class="compare-case">
+        <div class="compare-case-label ${c.kind}">${c.title}</div>
+        <div class="prob-steps">
+          <div class="prob-step-row"><span class="step-num">1</span>
+            <span>草稿 token = <span class="compare-token-chip draft" style="height:22px;min-width:32px;font-size:13px">${c.token}</span>
+            &nbsp;·&nbsp; Draft 概率 q<sub>D</sub> = <strong>${c.qD.toFixed(2)}</strong>
+            &nbsp;·&nbsp; Target 概率 q<sub>T</sub> = <strong>${c.qT.toFixed(2)}</strong></span>
+          </div>
+          <div class="prob-step-row"><span class="step-num">2</span>
+            <span>计算接受率 &nbsp;<strong>p = min(q<sub>T</sub> / q<sub>D</sub>, 1) = min(${c.qT.toFixed(2)}/${c.qD.toFixed(2)}, 1) = ${c.alpha.toFixed(3)}</strong></span>
+          </div>
+          <div class="prob-step-row"><span class="step-num">3</span>
+            <span>采样阈值 &nbsp;<strong>u ∼ Uniform[0, 1]</strong>，本例 u = <strong>${c.u.toFixed(2)}</strong></span>
+          </div>
+          <div class="prob-step-row"><span class="step-num">4</span>
+            <span>判定 &nbsp;<strong>p ${accepted ? '>' : '≤'} u</strong>
+              （${c.alpha.toFixed(3)} ${accepted ? '>' : '≤'} ${c.u.toFixed(2)}）
+              → ${accepted ? '接受' : '拒绝'}</span>
+          </div>
+        </div>
+        <div class="prob-bar-wrap">
+          <div class="prob-bar-track">
+            <div class="prob-bar-accept-zone" style="width:${alphaPct}%"></div>
+            <div class="prob-marker alpha" style="left:${alphaPct}%">p=${c.alpha}</div>
+            <div class="prob-marker-dot alpha" style="left:${alphaPct}%"></div>
+            <div class="prob-marker u" style="left:${uPct}%">u=${c.u.toFixed(2)}</div>
+            <div class="prob-marker-dot u" style="left:${uPct}%"></div>
+          </div>
+          <div class="prob-bar-axis"><span>0</span><span>接受区 [0, p)</span><span>1</span></div>
+        </div>
+        <div class="compare-result ${c.kind}">${accepted ? '✓ p > u，接受草稿 ' + c.token : '✗ p ≤ u，拒绝草稿 ' + c.token}</div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="compare-method-panel">
+      <div class="compare-method-title">随机采样 · 接受概率与修正分布</div>
+      <div class="compare-method-desc">
+        对 Draft 采出的 token<sub>i</sub>，分别取 Target / Draft 在该 token 上的概率
+        q<sub>T</sub>(token<sub>i</sub>)、q<sub>D</sub>(token<sub>i</sub>)，计算接受率
+        <strong>p = min(q<sub>T</sub>(token<sub>i</sub>) / q<sub>D</sub>(token<sub>i</sub>), 1)</strong>，
+        再与均匀阈值 u ∼ U[0,1] 比较：仅当 <strong>p &gt; u</strong> 时才接受该草稿 token。首次拒绝时，从归一化的 max(q<sub>T</sub> − q<sub>D</sub>, 0) 中采一个修正 token，结束本轮。
+      </div>
+      <div class="compare-formula">
+        p = min( q<sub>T</sub>(t<sub>i</sub>) / q<sub>D</sub>(t<sub>i</sub>) , 1 )
+        &nbsp;&nbsp;·&nbsp;&nbsp;
+        u ∼ Uniform[0, 1]
+        &nbsp;&nbsp;·&nbsp;&nbsp;
+        accept ⇔ p &gt; u
+      </div>
+      <div class="compare-cases">${casesHtml}</div>
+      <div style="margin-top:12px;font-size:13px;color:var(--text-muted);line-height:1.6">
+        绿色区 = 可接受区间 [0, p)；黄色点 = 本次采样的阈值 u。u 落在绿色区内则接受，否则拒绝并按修正分布重采。
+      </div>
+    </div>`;
+}
+
+// ---- Scenario / Draft-mode buttons ----
+function renderScenarioRow() {
+  if (currentStep === 1) {
+    return `
+      <div class="scenario-row">
+        <span style="font-size:14px;color:var(--text-muted);display:flex;align-items:center;margin-right:4px">Draft 范式：</span>
+        <button class="step-btn ${draftMode==='ar'?'active':''}" onclick="draftMode='ar';refresh()">自回归（多次 forward）</button>
+        <button class="step-btn ${draftMode==='parallel'?'active':''}" onclick="draftMode='parallel';refresh()">并行生成（一次 forward）</button>
+      </div>`;
+  }
+  if (currentStep !== 4) return '';
+  return `
+    <div class="scenario-row">
+      <button class="step-btn ${scenarioMode==='allMatch'?'active':''}" onclick="scenarioMode='allMatch';refresh()">全部匹配</button>
+      <button class="step-btn ${scenarioMode==='partial'?'active':''}" onclick="scenarioMode='partial';refresh()">第二位拒绝</button>
+      <button class="step-btn ${scenarioMode==='allReject'?'active':''}" onclick="scenarioMode='allReject';refresh()">首位拒绝</button>
+    </div>`;
+}
+
+showStep(0);
+</script>
+</body>
+</html>

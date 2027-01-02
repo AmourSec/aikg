@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Infra：算子下发与同步</title>
+<style>
+:root {
+  --surface-1:      #fcfcfb;
+  --surface-2:      #f9f9f7;
+  --text-primary:   #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted:     #898781;
+  --gridline:       #e1e0d9;
+  --baseline:       #c3c2b7;
+  --border:         rgba(11,11,11,0.10);
+
+  --blue:           #2a78d6;
+  --blue-100:       #cde2fb;
+  --blue-200:       #9ec5f4;
+  --blue-300:       #6da7ec;
+  --blue-600:       #184f95;
+
+  --aqua:           #1baf7a;
+  --aqua-100:       #c1efe0;
+
+  --violet:         #4a3aa7;
+  --violet-100:     #e7e5f6;
+
+  --yellow:         #eda100;
+  --yellow-100:     #fef2cd;
+
+  --good:           #0ca30c;
+  --good-bg:        #d4f0d4;
+  --critical:       #d03b3b;
+  --critical-bg:    #fad9d9;
+
+  --radius: 8px;
+  --radius-sm: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-1:      #1a1a19;
+    --surface-2:      #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+
+    --blue:           #3987e5;
+    --blue-100:       #1a3152;
+    --blue-200:       #1e3e64;
+    --blue-300:       #2a78d6;
+    --blue-600:       #9ec5f4;
+
+    --aqua:           #199e70;
+    --aqua-100:       #1a3a2e;
+
+    --violet:         #9085e9;
+    --violet-100:     #25223d;
+
+    --yellow:         #c98500;
+    --yellow-100:     #3d2e14;
+
+    --good:           #0ca30c;
+    --good-bg:        #1a3018;
+    --critical:       #e66767;
+    --critical-bg:    #3d1a1a;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: auto; }
+
+body {
+  font-size: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px 64px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container {
+  max-width: 960px;
+  width: 100%;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+.header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.header p {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin-top: 10px;
+  line-height: 1.75;
+}
+
+.step-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.step-btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.step-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.step-btn.active {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+
+.card {
+  background: var(--surface-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 32px 28px;
+  margin-bottom: 24px;
+}
+
+.step-description {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.step-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+  line-height: 1.7;
+}
+
+.panel { display: none; }
+.panel.active { display: block; }
+.sub-panel { display: none; }
+.sub-panel.active { display: block; }
+.sub-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.card h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.card .lead {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+  line-height: 1.75;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 24px 0 10px;
+}
+
+p, li {
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+p + p { margin-top: 12px; }
+ul, ol { padding-left: 20px; }
+li + li { margin-top: 8px; }
+strong { color: var(--text-primary); font-weight: 650; }
+code {
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  font-size: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+.meta-panel code,
+.side-card code,
+.phase-box code,
+.copy-box code,
+.lane-cell code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.phase-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  margin: 16px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
+.phase-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+.phase-dot.blue { background: var(--blue); }
+.phase-dot.violet { background: var(--violet); }
+.phase-dot.yellow { background: var(--yellow); }
+.phase-dot.good { background: var(--good); }
+.phase-dot.critical { background: var(--critical); }
+.phase-box strong { color: var(--text-primary); }
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 18px 0;
+}
+.step {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.step + .step { margin-top: 0; }
+.step-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.step.npu .step-num { background: var(--violet); }
+.step.wait .step-num { background: var(--critical); }
+.step-line {
+  width: 2px;
+  flex: 1;
+  min-height: 18px;
+  background: var(--gridline);
+  margin: 4px 0;
+}
+.step:last-child .step-line { display: none; }
+.step-body {
+  padding-bottom: 18px;
+}
+.step-body h3 {
+  margin: 2px 0 6px;
+  font-size: 16px;
+}
+.step-body p { margin: 0; }
+
+.case {
+  margin: 16px 0 22px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.case-caption {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+.lanes { display: flex; flex-direction: column; gap: 8px; }
+.lane {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+.lane-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+.lane.cpu .lane-name { background: var(--blue-100); color: var(--blue-600); }
+.lane.npu .lane-name { background: var(--violet-100); color: var(--violet); }
+.lane-cells {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+.lane-cell {
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 10px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  text-align: center;
+}
+.lane.cpu .lane-cell { border-color: var(--blue-300); }
+.lane.npu .lane-cell { border-color: color-mix(in srgb, var(--violet) 35%, var(--border)); }
+.lane-cell.mute { color: var(--text-muted); border-style: dashed; }
+.lane-cell.accent {
+  font-weight: 650;
+  color: var(--text-primary);
+  background: var(--blue-100);
+}
+.lane-cell.result {
+  font-weight: 650;
+  color: var(--text-primary);
+  background: var(--violet-100);
+}
+.lane-cell.wait {
+  font-weight: 650;
+  color: var(--critical);
+  background: var(--critical-bg);
+  border-color: color-mix(in srgb, var(--critical) 45%, var(--border));
+}
+.meta-split {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+@media (max-width: 720px) {
+  .meta-split { grid-template-columns: 1fr; }
+}
+.meta-panel {
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+}
+.meta-panel.cpu {
+  background: var(--blue-100);
+  border-color: var(--blue-300);
+}
+.meta-panel.npu {
+  background: var(--violet-100);
+  border-color: color-mix(in srgb, var(--violet) 40%, var(--border));
+}
+.meta-panel h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.meta-panel ul { margin: 0; padding-left: 18px; }
+.meta-panel li { font-size: 14px; color: var(--text-primary); }
+.meta-k {
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .lane { grid-template-columns: 1fr; }
+  .lane-cells { grid-template-columns: 1fr; }
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 16px 0;
+}
+@media (max-width: 720px) {
+  .two-col { grid-template-columns: 1fr; }
+}
+
+.side-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 14px 12px;
+  background: var(--surface-2);
+}
+.side-card h3 { margin-top: 0; }
+.side-card.host { border-top: 3px solid var(--blue); }
+.side-card.device { border-top: 3px solid var(--violet); }
+.side-card ul { margin-top: 8px; }
+
+.flow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0 4px;
+}
+.flow-node {
+  flex: 1 1 120px;
+  min-width: 110px;
+  border-radius: var(--radius-sm);
+  padding: 12px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.flow-node .k {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+.flow-node .v {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.flow-node.sync {
+  background: var(--critical-bg);
+  border-color: color-mix(in srgb, var(--critical) 45%, var(--border));
+}
+.flow-node.ok {
+  background: var(--good-bg);
+  border-color: color-mix(in srgb, var(--good) 40%, var(--border));
+}
+.flow-node.warn {
+  background: var(--yellow-100);
+  border-color: color-mix(in srgb, var(--yellow) 40%, var(--border));
+}
+.flow-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 18px;
+  flex: 0 0 auto;
+  user-select: none;
+}
+@media (max-width: 720px) {
+  .flow-arrow { display: none; }
+}
+
+.shell-diagram { margin: 16px 0; }
+.shell-box {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  background: var(--surface-2);
+}
+.shell-box.host {
+  border-color: var(--blue-300);
+  background: var(--blue-100);
+}
+.shell-box.device {
+  border-color: color-mix(in srgb, var(--violet) 40%, var(--border));
+  background: var(--violet-100);
+}
+.shell-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+.shell-box.host .shell-label { color: var(--blue-600); }
+.shell-box.device .shell-label { color: var(--violet); }
+.shell-box p { color: var(--text-primary); font-size: 14px; }
+.connector {
+  width: 2px;
+  height: 16px;
+  background: var(--baseline);
+  margin: 0 auto;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+@media (max-width: 720px) {
+  .pair { grid-template-columns: 1fr; }
+}
+
+.snippet {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.snippet .tag {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 6px 10px;
+}
+.snippet.bad .tag {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+.snippet.good .tag {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.snippet.neutral .tag {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+.snippet pre {
+  margin: 0;
+  padding: 12px 12px 14px;
+  overflow-x: auto;
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  white-space: pre;
+}
+
+.note {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 8px;
+  line-height: 1.65;
+}
+
+.table-wrap { overflow-x: auto; margin: 14px 0; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th, td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.6;
+}
+th { color: var(--text-muted); font-weight: 600; font-size: 14px; }
+td { color: var(--text-secondary); }
+td:first-child {
+  color: var(--text-primary);
+  font-family: "SF Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.faq {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px 16px 14px;
+  margin-bottom: 12px;
+  background: var(--surface-2);
+}
+.faq h3 { margin-top: 0; }
+.faq p { margin-top: 8px; }
+
+.footer-note {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 12px;
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 8px 0 4px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.copy-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  margin: 16px 0;
+}
+.copy-box {
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  border: 1px solid var(--border);
+}
+.copy-box h3 { margin: 0 0 6px; }
+.copy-box.cpu { background: var(--blue-100); border-color: var(--blue-300); }
+.copy-box.npu { background: var(--violet-100); border-color: color-mix(in srgb, var(--violet) 40%, var(--border)); }
+.copy-mid {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 88px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.copy-mid span {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+}
+.copy-mid .h2d { background: var(--yellow-100); color: var(--text-primary); }
+.copy-mid .d2h { background: var(--critical-bg); color: var(--critical); }
+@media (max-width: 720px) {
+  .copy-row { grid-template-columns: 1fr; }
+  .copy-mid { flex-direction: row; }
+}
+.article-link {display:inline-block; font-size:14px; margin-bottom:16px; color:var(--blue-600); text-decoration:underline;}
+.container { min-width:0; }
+@media (max-width:600px) {
+  body {padding:12px;}
+  .card {padding:12px;}
+  .step-controls {flex-wrap:wrap;}
+  .panel, .sub-panel, .compare-case {min-width:0; overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <a class="article-link" href="../../05-kernels-compilers/operator-dispatch-sync/">← 返回知识库正文</a>
+  <header class="header">
+    <h1>AI Infra：算子下发与同步</h1>
+  </header>
+
+  <div class="step-controls">
+    <button type="button" class="step-btn active" onclick="showStep(0)">① 算子下发</button>
+    <button type="button" class="step-btn" onclick="showStep(1)">② CPU 和 NPU</button>
+    <button type="button" class="step-btn" onclick="showStep(2)">③ D2H</button>
+    <button type="button" class="step-btn" onclick="showStep(3)">④ H2D</button>
+    <button type="button" class="step-btn" onclick="showStep(4)">⑤ 编写时注意</button>
+  </div>
+
+  <div class="card" id="mainCard">
+    <div id="stepDescription" class="step-description"></div>
+    <div id="stepSubtitle" class="step-subtitle"></div>
+
+  <div class="panel active" data-step="0">
+    <p>Python 中的加法并不在 CPU 上完成数组运算。CPU 根据 tensor 元信息选择算子并写入 NPU 命令队列；NPU 负责计算。两侧默认异步：CPU 完成下发后即继续执行后续语句，无需等待 NPU 结束。</p>
+
+    <div class="case">
+      <div class="case-caption">案例：<code>z = x + y</code>（x、y 均在 NPU）</div>
+      <div class="lanes">
+        <div class="lane cpu">
+          <div class="lane-name">CPU</div>
+          <div class="lane-cells">
+            <div class="lane-cell">执行 <code>z = x + y</code></div>
+            <div class="lane-cell">读取形状，下发 Add</div>
+            <div class="lane-cell accent">不等待，执行下一行</div>
+          </div>
+        </div>
+        <div class="lane npu">
+          <div class="lane-name">NPU</div>
+          <div class="lane-cells">
+            <div class="lane-cell mute">x、y 的数据在此</div>
+            <div class="lane-cell">队列中的 Add</div>
+            <div class="lane-cell result">算出 z，数据仍在此</div>
+          </div>
+        </div>
+      </div>
+      <p class="case-note">CPU 只得到 z 的元信息（形状、指针）；z 的数值留在 NPU。</p>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-rail">
+          <div class="step-num">1</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>Python 在 CPU 上执行到该语句</h3>
+          <p>解释器到达 <code>z = x + y</code>。此时仅持有 Python 对象，并不知道各元素的数值。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-rail">
+          <div class="step-num">2</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>读取 CPU 侧元信息，选择算子</h3>
+          <p>形状、dtype、device、数据指针均在 CPU 上，无需读取 NPU 中的数值。形状匹配后选择 Add 等算子。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-rail">
+          <div class="step-num">3</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>将算子写入 NPU 命令队列</h3>
+          <p>队列中可能已有前置的 MatMul、LayerNorm。CPU 将新任务追加到队尾，<strong>不等待结果</strong>。</p>
+        </div>
+      </div>
+      <div class="step npu">
+        <div class="step-rail">
+          <div class="step-num">4</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>NPU 按队列顺序计算</h3>
+          <p>结果仍是 NPU tensor：CPU 仅新增一份指向该存储的元信息。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-rail">
+          <div class="step-num">5</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>Python 继续执行下一行</h3>
+          <p>连续的 <code>x = x + 1</code>、<code>x = x * scale</code> 只是向队列追加任务。NPU 可能仍在执行上一层。</p>
+        </div>
+      </div>
+      <div class="step wait">
+        <div class="step-rail">
+          <div class="step-num">6</div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step-body">
+          <h3>CPU 读取具体数值时通常需要同步</h3>
+          <p>例如对单元素张量执行 <code>if x &gt; 10</code> 或 <code>n = x.item()</code>。调用线程等待 D2H，设备仍可执行先前已提交的任务。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase-box">
+      <span class="phase-dot yellow"></span>
+      <div>将 Add 写入队列，并不会把数组搬到 CPU。会中断流水线的，是 CPU 必须读取具体数值时的等待。</div>
+    </div>
+
+    <p><code>torch.arange</code>、<code>torch.zeros</code> 等创建操作同样不必等待计算完成，但每次都会在 CPU 上下发一次，并在 NPU 上分配存储。单次分配开销不大；若每一层都新建，队列中会堆积大量细粒度任务。</p>
+  </div>
+
+  <div class="panel" data-step="1">
+    <div class="sub-controls">
+      <button type="button" class="step-btn active" id="sideBtn0" onclick="showSide(0)">Tensor</button>
+      <button type="button" class="step-btn" id="sideBtn1" onclick="showSide(1)">Python 容器</button>
+    </div>
+
+    <div class="sub-panel active" data-side="0">
+      <p>NPU 上的 tensor 分两截：壳在 CPU（shape、stride、dtype、指针等元信息），数据本身在 NPU。</p>
+
+      <div class="snippet neutral" style="margin-bottom:12px">
+        <div class="tag">例子</div>
+        <pre>hidden = torch.randn(8, 128, 4096, dtype=torch.float16, device="npu")
+# batch=8, seq=128, hidden=4096
+# 共 8 × 128 × 4096 = 4,194,304 个 float16，约 8 MiB</pre>
+      </div>
+
+      <div class="meta-split">
+        <div class="meta-panel cpu">
+          <h3>在 CPU 上（壳）</h3>
+          <ul>
+            <li><span class="meta-k">shape</span> = (8, 128, 4096)</li>
+            <li><span class="meta-k">stride</span> = (524288, 4096, 1)</li>
+            <li><span class="meta-k">dtype</span> = float16</li>
+            <li><span class="meta-k">device</span> = npu:0</li>
+            <li><span class="meta-k">storage offset</span> = 0</li>
+            <li>指向 NPU 存储的指针</li>
+            <li><code>numel</code> 由 shape 在 CPU 上直接算出：8 × 128 × 4096 = 4,194,304</li>
+          </ul>
+        </div>
+        <div class="meta-panel npu">
+          <h3>在 NPU 上（数据本身）</h3>
+          <ul>
+            <li>4,194,304 个 float16 元素</li>
+            <li>CPU 默认不知道其中任何一个元素是几</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>切片只改 CPU 上的壳</h3>
+      <p><code>row = hidden[3]</code> 得到形状 (128, 4096) 的新 tensor：CPU 新建一份壳，NPU 上仍是原来那块 8 MiB 数据。</p>
+
+      <div class="phase-box">
+        <span class="phase-dot blue"></span>
+        <div>以 Python 整数索引某一行，例如 <code>hidden[req_idx]</code> 且 <code>req_idx = 3</code>，只是用 CPU 已知的下标更新 offset，该行 128×4096 个数值仍在 NPU。</div>
+      </div>
+    </div>
+
+    <div class="sub-panel" data-side="1">
+      <p><code>list</code>、<code>dict</code>、<code>tuple</code>、<code>set</code> 本身始终在 CPU。容器里若装着 NPU tensor，只保存这些 tensor 对象的引用；数值仍在 NPU。</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>对象</th><th>本身在哪</th><th>里面的内容在哪</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>num_reqs = 8</td>
+              <td>CPU（Python int）</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>req_ids = [0, 1, 2]</td>
+              <td>CPU（list）</td>
+              <td>三个 Python int，均在 CPU</td>
+            </tr>
+            <tr>
+              <td>meta = {"bs": 8, "seq": 128}</td>
+              <td>CPU（dict）</td>
+              <td>键与值都是 Python 对象，在 CPU</td>
+            </tr>
+            <tr>
+              <td>pair = (hidden, mask)</td>
+              <td>CPU（tuple）</td>
+              <td>两个 Tensor 对象在 CPU；hidden / mask 的数值在 NPU</td>
+            </tr>
+            <tr>
+              <td>bufs.append(hidden)</td>
+              <td>CPU（list 增长一项）</td>
+              <td>新增一条指向 hidden 的引用；不读 NPU 上的 419 万个数</td>
+            </tr>
+            <tr>
+              <td>len(bufs) / len(meta)</td>
+              <td>CPU</td>
+              <td>只读容器长度，与 tensor 数值无关</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" data-step="2">
+    <div class="sub-controls">
+      <button type="button" class="step-btn active" id="d2hBtn0" onclick="showD2h(0)">何时触发</button>
+      <button type="button" class="step-btn" id="d2hBtn1" onclick="showD2h(1)">触发的操作</button>
+      <button type="button" class="step-btn" id="d2hBtn2" onclick="showD2h(2)">不触发的操作</button>
+    </div>
+
+    <div class="sub-panel active" data-d2h="0">
+      <p>当主机控制流或分配逻辑依赖 NPU 上的数值时，通常需要 D2H。同步取值会阻塞调用线程。</p>
+
+      <div class="case">
+        <div class="case-caption">案例：<code>n = (x + y).item()</code></div>
+        <div class="lanes">
+          <div class="lane cpu">
+            <div class="lane-name">Python</div>
+            <div class="lane-cells">
+              <div class="lane-cell">z = x + y<br>下发 Add，继续</div>
+              <div class="lane-cell wait">n = z.item()<br>主机线程等待</div>
+              <div class="lane-cell">拿到 n 后才执行下一行</div>
+            </div>
+          </div>
+          <div class="lane npu">
+            <div class="lane-name">NPU</div>
+            <div class="lane-cells">
+              <div class="lane-cell">Add 进入队列</div>
+              <div class="lane-cell">计算 z</div>
+              <div class="lane-cell result">D2H：把 z 拷回 CPU</div>
+            </div>
+          </div>
+        </div>
+        <p class="case-note">.item() 之前已下发的算子仍可在 NPU 上执行；Python 停在 .item()，直到数值拷回。</p>
+      </div>
+
+      <p>常见情形有三类：</p>
+      <ul>
+        <li><strong>CPU 侧分支。</strong> <code>if</code>、<code>while</code>、Python <code>max</code> 需要真正的布尔值或整数。该值若仍在 NPU 上，只能拷回。</li>
+        <li><strong>输出长度取决于数据内容。</strong> 典型例子是 boolean 下标：<code>hidden[mask]</code> 的输出长度等于 mask 中 True 的个数。该个数位于 NPU，CPU 无法从元信息得知，通常先在 NPU 上求和，将个数拷回后再按该长度分配输出。</li>
+        <li><strong>日志、调试或下游 API 需要 Python 对象。</strong> <code>print(x)</code>、写日志、以 <code>.tolist()</code> 交给调度器，都是有意将数据取回 CPU。</li>
+      </ul>
+    </div>
+
+    <div class="sub-panel" data-d2h="1">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>写法</th><th>可能的回传与同步点</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>x.item()</td><td>同步，得到 Python number</td></tr>
+            <tr><td>int(x) / float(x) / bool(x)</td><td>同 <code>.item()</code></td></tr>
+            <tr><td>x.cpu() / x.to("cpu")</td><td>整块数据搬到 CPU 并同步</td></tr>
+            <tr><td>x.detach().cpu().numpy()</td><td>先将数据传至 CPU，再交给 NumPy。直接对 NPU 张量调用 numpy() 通常报错。</td></tr>
+            <tr><td>x.tolist()</td><td>每个元素变成 Python 对象并同步</td></tr>
+            <tr><td>print(x)</td><td>格式化数值前必须同步</td></tr>
+            <tr><td>if x &gt; 10:</td><td>Python <code>if</code> 需要 CPU 上的 bool</td></tr>
+            <tr><td>if x:</td><td>0 维或单元素等同 <code>.item()</code>；元素数量不为 1 时会报错</td></tr>
+            <tr><td>max(x)</td><td>对一维张量使用 Python max 时，逐项比较可能多次触发标量同步</td></tr>
+            <tr><td>hidden[mask]</td><td>输出长度 = True 的个数，该个数在 NPU 上</td></tr>
+            <tr><td>hidden[mask] = x</td><td>部分高级索引实现需要确定写入数目。标量填充等专用路径可能避免同步。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>典型场景</h3>
+
+      <div class="faq">
+        <h3>对 tensor 做 if 判断</h3>
+        <p>Python 的 <code>if</code> 需要主机可用的布尔值。<code>p</code> 是 NPU 上的 tensor，<code>leaf</code> 若是 Python 整数，<code>p[leaf]</code> 仍在 NPU（只改壳，不搬数据）。<code>if eta &lt; p[leaf]:</code> 要把这次比较的结果变成 Python 的 True/False，等价于一次 <code>.item()</code>，于是 D2H，主机线程等待。0 维或单元素会拷回；元素数量不为 1 时会报错。</p>
+        <p>把判断留在 NPU：比较得到 device 上的 0 维 bool，再用 <code>torch.where</code> 选择，不要走进 Python 分支。</p>
+        <div class="pair">
+          <div class="snippet bad">
+            <div class="tag">会同步</div>
+            <pre># p 在 NPU 上
+if eta &lt; p[leaf]:
+    tau = leaf</pre>
+          </div>
+          <div class="snippet good">
+            <div class="tag">判断留在 NPU</div>
+            <pre>pred = eta &lt; p[leaf]
+tau = torch.where(pred, leaf, tau)  # tau 为设备上的整数张量</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq">
+        <h3>布尔索引的动态长度</h3>
+        <p>读取 <code>hidden[mask]</code> 要构造长度由真值个数决定的输出。下图展示一种可能的计数和回传过程。写入路径取决于值的形状和具体实现。</p>
+        <div class="flow">
+          <div class="flow-node">
+            <div class="k">1. mask.sum()</div>
+            <div class="v">在 NPU 上统计 True</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node sync">
+            <div class="k">2. 个数拷回 CPU</div>
+            <div class="v">同步，主机线程等待</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node warn">
+            <div class="k">3. 按该长度分配</div>
+            <div class="v">再完成取值或写入</div>
+          </div>
+        </div>
+        <p>如果只需条件更新，且两个候选都能广播到相同形状，可以用三参数 <code>torch.where</code>。它保留原形状，不能替代需要压紧输出的读取操作。</p>
+        <div class="pair">
+          <div class="snippet bad">
+            <div class="tag">可能同步</div>
+            <pre># mask 与 hidden 同形，x 是标量
+hidden[mask] = x</pre>
+          </div>
+          <div class="snippet good">
+            <div class="tag">形状事先已知</div>
+            <pre>hidden = torch.where(mask, x, hidden)
+# 生成新张量，假设无需保留原有别名</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sub-panel" data-d2h="2">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>写法</th><th>为何不发生 D2H</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>x = x + 1</td>
+              <td>加法、减法、乘法、除法在 NPU 上执行。右操作数即使是 Python 数字，也仅作为算子参数下发，不会将 <code>x</code> 的各元素读回 CPU。可能拆成多次细粒度下发。</td>
+            </tr>
+            <tr>
+              <td>x = x + y</td>
+              <td><code>y</code> 也在 NPU 上，整段留在 NPU。</td>
+            </tr>
+            <tr>
+              <td>l.append(tensor)</td>
+              <td>CPU 上的 list 只保存这个 tensor 对象的引用，不读 NPU 里的数。</td>
+            </tr>
+            <tr>
+              <td>len(l)</td>
+              <td>只读 list 长度</td>
+            </tr>
+            <tr>
+              <td>x = hidden[a]</td>
+              <td><code>a</code> 为一维整数下标 tensor：CPU 可从 <code>a</code> 的形状得知输出长度，按该长度分配即可，无需先读取 <code>a</code> 中的下标值。</td>
+            </tr>
+            <tr>
+              <td>t[req_idx]</td>
+              <td><code>req_idx</code> 为 Python 整数。以 CPU 已知的下标切出一行，数值仍在 NPU。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pair">
+        <div class="snippet good">
+          <div class="tag">仅持有引用或元信息</div>
+          <pre>bufs = []
+bufs.append(hidden)
+n = len(bufs)
+row = hidden[req_idx]   # req_idx 是 Python int
+out = hidden[ids]       # ids 是整数 tensor</pre>
+        </div>
+        <div class="snippet good">
+          <div class="tag">计算留在 NPU</div>
+          <pre>x = x + 1
+x = x * scale
+x = x + y
+# 可能多次细粒度下发</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" data-step="3">
+    <p>H2D 表示从主机向设备传输。创建常数张量、生成序列和传入 Python 标量也可能产生细粒度任务。设备可以直接生成数据，标量也可内嵌在参数中。下面展示可能的执行路径，需以实际 trace 为准。</p>
+
+    <div class="faq">
+      <h3>每层做 <code>mask = x &lt; 1</code></h3>
+      <p>若标量比较走 <code>aclnnLtScalar</code> 的转换路径，可能看到 ConvertToTensor、Cast、Less 和 ViewCopy。检查这些任务是否每层重复出现。</p>
+      <div class="flow">
+        <div class="flow-node warn">
+          <div class="k">Python 1</div>
+          <div class="v">位于 CPU</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="k">ConvertToTensor</div>
+          <div class="v">1 搬上 NPU</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="k">Cast</div>
+          <div class="v">对齐 dtype</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="k">Less</div>
+          <div class="v">与 x 逐元素比较</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node ok">
+          <div class="k">ViewCopy</div>
+          <div class="v">写出 mask</div>
+        </div>
+      </div>
+      <p>如果确认标量转换是瓶颈，可试验复用一个设备端的 <code>ones</code>。全尺寸张量需要额外的存储和读取，必须与原有标量路径对照测量。</p>
+      <div class="pair">
+        <div class="snippet bad">
+          <div class="tag">每层都把 1 搬上 NPU</div>
+          <pre>for layer in layers:
+    mask = x &lt; 1</pre>
+        </div>
+        <div class="snippet good">
+          <div class="tag">init 建一次</div>
+          <pre># __init__
+ones = torch.ones(x.shape, dtype=x.dtype, device=x.device)
+# 每层
+mask = x &lt; ones</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="faq">
+      <h3>每层做 <code>torch.arange(n)</code></h3>
+      <p>以 <code>aclnnArange</code> 为例，start、end 和 step 可来自主机。设备端生成序列，部分路径还需转换或拷贝。逐层重复创建会增加分配和下发次数。</p>
+      <div class="flow">
+        <div class="flow-node warn">
+          <div class="k">start, end, step</div>
+          <div class="v">位于 CPU</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="k">分配输出</div>
+          <div class="v">NPU 上新开一块存储</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="k">Arange</div>
+          <div class="v">在 NPU 上写出数列</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node ok">
+          <div class="k">Cast / ViewCopy</div>
+          <div class="v">得到 idx</div>
+        </div>
+      </div>
+      <p>切片只改 CPU 上的壳：长度、offset。NPU 上仍是 init 时那块已经生成的数据，不申请新存储，也不把 Arange 写入队列。因此按最大长度建一次，使用时 <code>idx_buf[:n]</code> 即可。<code>torch.ones</code>、<code>torch.zeros</code> 等同理：每层新建都要分配并填充；init 时按最大长度建一次，层内切片。</p>
+      <div class="pair">
+        <div class="snippet bad">
+          <div class="tag">每层都生成一遍</div>
+          <pre>for layer in layers:
+    idx = torch.arange(n, device=dev)
+    zeros = torch.zeros(n, device=dev)
+    ones = torch.ones(n, device=dev)</pre>
+        </div>
+        <div class="snippet good">
+          <div class="tag">init 建一次，用时切片</div>
+          <pre># __init__
+idx_buf = torch.arange(max_n, device=dev)
+zero_buf = torch.zeros(max_n, device=dev)
+ones_buf = torch.ones(max_n, device=dev)
+# 每层
+idx = idx_buf[:n]
+zeros = zero_buf[:n]
+ones = ones_buf[:n]</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="faq">
+      <h3><code>x[ids] = True</code></h3>
+      <p>直接写入 Python 的 <code>True</code> 时，NPU 上通常经过三步：在 device 上生成该值（FillScalar），广播到与 <code>ids</code> 相同的长度（BroadcastTo），再按 <code>ids</code> 写入（IndexPut）。</p>
+      <div class="flow">
+        <div class="flow-node warn">
+          <div class="k">Python True</div>
+          <div class="v">位于 CPU</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="k">FillScalar</div>
+          <div class="v">在 NPU 上生成待写入的值</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">
+          <div class="k">BroadcastTo</div>
+          <div class="v">扩展到与 ids 相同的长度</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node ok">
+          <div class="k">IndexPut</div>
+          <div class="v">按 ids 写入 x</div>
+        </div>
+      </div>
+      <p>将 0 维 <code>True</code> 缓存在 NPU 上，FillScalar 只需下发一次，BroadcastTo 仍然存在。预先准备足够长的 True 缓冲再切片，前两步均可省略，仅保留写入。切片为 view，不创建新数据。</p>
+      <div class="pair">
+        <div class="snippet good">
+          <div class="tag">少一次 FillScalar</div>
+          <pre>flag = torch.tensor(True, device=x.device)
+# 预先创建，避免每次生成
+x[ids] = flag
+# BroadcastTo 仍然存在</pre>
+        </div>
+        <div class="snippet good">
+          <div class="tag">只留写入</div>
+          <pre>true_buf = torch.ones(
+    max_ids, dtype=torch.bool, device=device)
+x[ids] = true_buf[:ids.numel()]</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" data-step="4">
+
+    <ul>
+      <li>在延迟敏感的循环中减少不必要的 <code>.item()</code>、<code>.tolist()</code>、<code>.cpu()</code>、<code>.numpy()</code>，亦不要将 NPU tensor 传入 <code>int()</code> / <code>float()</code> / <code>bool()</code>。</li>
+      <li>若比较结果仍在设备端，Python 的 if 即使只读取一个 0 维 bool 也需要取值。适用时可以用三参数 <code>torch.where</code> 完成选择。</li>
+      <li>避免 <code>print</code> NPU tensor；避免用 Python <code>for</code> 将各元素逐一取回 CPU。</li>
+      <li>在目标设备上创建张量，可使用 <code>device=</code>、<code>.new_zeros</code> 或 <code>torch.full_like</code>。跨设备混用张量可能直接报错。</li>
+      <li>先确认需要紧凑输出还是固定形状的条件更新，再选择布尔索引、整数索引或三参数 <code>torch.where</code>。</li>
+      <li><code>arange</code> / <code>zeros</code> / <code>ones</code> 在 init 时创建一次，层内以切片使用；<code>x[ids] = True</code> 使用缓存的 <code>true_buf[:ids.numel()]</code>。</li>
+      <li>循环中 <code>sampled[i] = python_int</code> 可能引入小规模 H2D 或标量写入任务。数据源应留在 NPU，或一次写入连续区间。</li>
+    </ul>
+  </div>
+  </div>
+</div>
+
+<script>
+const stepInfo = [
+  { title: "算子如何从 CPU 下发", subtitle: "CPU 根据元信息选择算子并写入命令队列；NPU 异步执行。默认不等待计算结果。" },
+  { title: "位于 CPU 与位于 NPU 的内容", subtitle: "" },
+  { title: "D2H", subtitle: "" },
+  { title: "H2D 与设备端创建", subtitle: "根据 trace 区分数据传输、分配、填充和重复下发。" },
+  { title: "编写时的注意点", subtitle: "" },
+];
+
+const sideInfo = [
+  "Tensor 的壳在 CPU，数据本身在 NPU。",
+  "list / dict / tuple 等容器本身在 CPU；若装着 NPU tensor，只保存引用。",
+];
+let currentSide = 0;
+
+function showSide(side) {
+  currentSide = side;
+  const root = document.querySelector('.panel[data-step="1"]');
+  root.querySelectorAll(".sub-panel").forEach((panel, i) => {
+    panel.classList.toggle("active", i === side);
+  });
+  document.getElementById("sideBtn0").classList.toggle("active", side === 0);
+  document.getElementById("sideBtn1").classList.toggle("active", side === 1);
+  const sub = document.getElementById("stepSubtitle");
+  sub.textContent = sideInfo[side];
+  sub.style.display = "";
+}
+
+const d2hInfo = [
+  "CPU 的控制流或分配若依赖 NPU 上的具体数值，主机线程可能等待。",
+  "这些写法可能需要将 NPU 上的数值读回 CPU。",
+  "只用到壳，或只向队列追加仍在 NPU 上执行的算子。",
+];
+let currentD2h = 0;
+
+function showD2h(side) {
+  currentD2h = side;
+  const root = document.querySelector('.panel[data-step="2"]');
+  root.querySelectorAll(".sub-panel").forEach((panel, i) => {
+    panel.classList.toggle("active", i === side);
+  });
+  for (let i = 0; i < 3; i++) {
+    document.getElementById("d2hBtn" + i).classList.toggle("active", i === side);
+  }
+  const sub = document.getElementById("stepSubtitle");
+  sub.textContent = d2hInfo[side];
+  sub.style.display = d2hInfo[side] ? "" : "none";
+}
+
+function showStep(step) {
+  document.getElementById("stepDescription").textContent = stepInfo[step].title;
+  const sub = document.getElementById("stepSubtitle");
+  if (step === 1) {
+    showSide(currentSide);
+  } else if (step === 2) {
+    showD2h(currentD2h);
+  } else {
+    sub.textContent = stepInfo[step].subtitle;
+    sub.style.display = stepInfo[step].subtitle ? "" : "none";
+  }
+  document.querySelectorAll(".panel").forEach((panel, i) => {
+    panel.classList.toggle("active", i === step);
+  });
+  document.querySelectorAll(".step-controls .step-btn").forEach((btn, i) => {
+    btn.classList.toggle("active", i === step);
+  });
+  window.scrollTo(0, 0);
+}
+
+showStep(0);
+</script>
+</body>
+</html>

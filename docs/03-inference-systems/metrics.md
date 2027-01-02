@@ -3,8 +3,11 @@ title: 指标体系
 domain: inference-systems
 status: draft
 owner: maintainers
+authors:
+  - alan
+  - Ikarosy
 license: CC-BY-4.0
-updated: 2026-06-04
+updated: 2026-12-17
 ---
 
 # 指标体系
@@ -92,6 +95,20 @@ TPOT 常见瓶颈包括：
 
 如果 TTFT 很低但用户看到输出一顿一顿，通常要看 TPOT 和 inter-token latency。对于长输出任务，TPOT 比 TTFT 更能决定总耗时。
 
+### 一次收到多个 token 时，怎样读 TPOT 和 ITL
+
+[查看推理性能指标时间线](../assets/ai-infra/inference-metrics.html)。以下为教学算例，客户端在 0 ms 发出 1,000 token 的请求，排队 50 ms，Prefill 和首 token 返回用时 160 ms。随后每步 [投机解码](speculative-decoding.md) 用 10 ms 生成草稿、40 ms 验证，假设没有额外传输延迟。
+
+| 客户端时间 | 收到的内容 | 距上次收到内容 |
+| --- | --- | --- |
+| 210 ms | t1 | 首包，TTFT = 210 ms |
+| 260 ms | t2、t3、t4 | 50 ms |
+| 310 ms | t5、t6 | 50 ms |
+
+以收到最后一个 token 为结束点，端到端延迟为 310 ms。首 token 后的 100 ms 共返回 5 个 token，因此 `TPOT = (310 − 210) / (6 − 1) = 20 ms/token`。只有一个输出 token 时，TPOT 无定义，统计时要说明如何处理。
+
+用户每隔 50 ms 才看到一次更新。如果工具按非空 chunk 记录 ITL，两个样本都是 50 ms。如果将同一包内的 token 记为同时到达，五个逐 token 间隔则为 50、0、0、50、0 ms。仅凭客户端的分包时间无法还原设备逐 token 的完成时刻。比较 p99 前要核对采样单位。
+
 ## 尾延迟：p50、p95、p99
 
 平均延迟经常会掩盖问题。在线服务更关心尾延迟，也就是最慢的一批请求。
@@ -130,6 +147,12 @@ TPOT 常见瓶颈包括：
 吞吐和延迟往往有冲突。batch 更大时，GPU 通常更忙，tokens/s 可能更高；但请求等待合批的时间也可能变长，TTFT 和尾延迟会变差。
 
 因此，不能只问“tokens/s 最高是多少”，还要问“在满足 TTFT、TPOT、p99 要求时，tokens/s 还能有多少”。
+
+### 按同一个压测窗口计算 tokens/s
+
+假设 25 秒内完整处理 100 条请求，每条输入 1,000 个 token、输出 200 个 token。请求吞吐为 4 req/s，输入、输出和总吞吐分别为 4,000、800、4,800 tok/s。分母是整个观测窗口的墙钟时间。
+
+只看稳定 Decode 阶段，假设所有请求一直活跃且同步推进，每步每请求平均输出 2.5 个 token。16 条请求每步耗时 50 ms，输出吞吐为 `16 × 2.5 / 0.05 = 800 tok/s`。若 64 条请求每步耗时 160 ms，输出吞吐升至 1,000 tok/s，但单请求 TPOT 从 20 ms 增至 64 ms。这里的并发数指持续参与计算的请求数。存在排队、Prefill、动态补位时，应直接统计窗口内的实际产出。
 
 ## Goodput：有用吞吐
 

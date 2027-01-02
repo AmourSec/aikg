@@ -3,8 +3,11 @@ title: Triton Kernel 编程
 domain: triton
 status: draft
 owner: maintainers
+authors:
+  - alan
+  - Ikarosy
 license: CC-BY-4.0
-updated: 2026-06-25
+updated: 2026-12-17
 ---
 
 # Triton Kernel 编程
@@ -626,6 +629,38 @@ hidden=8192 -> BLOCK_SIZE=8192 或分块实现
 - accumulator dtype 是否合理。
 - 数值误差是否可接受。
 - 是否真的减少 HBM traffic。
+
+## 逐元素融合与投机验证的 Triton Kernel 算例
+
+[对照 Torch 算子、Triton 和 Ascend C 的执行过程](../assets/ai-infra/operator-fusion.html)。先看 `y = ReLU((x + b) * s)`。令 `x = [−2, 1]`、`b = [1, 2]`、标量 `s = 2`，中间结果依次为 `[−1, 3]`、`[−2, 6]`，最终得到 `[0, 6]`。
+
+假设 x、b 等长，标量通过参数传入，每一步都单独写回中间张量，且没有其他消费者。
+
+| 执行方式 | kernel 数 | 整张量读 | 整张量写 |
+| --- | ---: | --- | --- |
+| 依次计算 u、v、y | 3 | x、b、u、v | u、v、y |
+| 融合后直接写 y | 1 | x、b | y |
+
+对 N 个元素、每元素 D 字节，逻辑流量从 `7ND` 降为 `3ND`。缓存命中、广播和寄存器溢出会改变实际 HBM 流量。[图重放](graph-replay.md)可以一次提交原来的三个 kernel，但要去掉 u、v 的读写，还需要融合或其他数据复用优化。
+
+### 在设备端寻找首个不匹配的 token ID
+
+在[投机解码](../03-inference-systems/speculative-decoding.md)的贪心验证里，分步实现可以先比较所有候选，构造掩码，再归约得到首个不匹配位置。若第二个位置已不匹配，后续位置的预测就不会被提交。下面是按请求分配 program 的算法伪代码，输入已包含目标模型各位置的 top-1。
+
+```text
+r = program_id(0)
+for i in range(draft_len[r]):
+    out[r, i] = target_top1[r, i]
+    if draft[r, i] != target_top1[r, i]:
+        output_len[r] = i + 1
+        return
+out[r, draft_len[r]] = bonus[r]
+output_len[r] = draft_len[r] + 1
+```
+
+每行预留 `K + 1` 个槽位，只消费有效长度。提前退出能减少比较，但串行扫描也可能损失并行度。用不同的 K、请求数和首个拒绝位置，分别比较短循环和并行归约，验证空草稿、首位拒绝、全部命中及尾部填充。随机采样还要计算接受概率和修正分布。
+
+在昇腾上，逐元素比较与归约常用 Vector，矩阵乘主要使用 Cube。融合注意力可用 Cube 分块计算 QKᵀ 和权重乘 V，配合 Vector 更新掩码、行最大值与归一化统计。先在时间线上确认瓶颈，再决定是否需要用 [Ascend C](ascendc-operator-development.md) 调整片上缓冲和流水。
 
 ## Fused Softmax：为什么 fusion 有用
 

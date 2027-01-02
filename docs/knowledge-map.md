@@ -3,7 +3,7 @@ title: AI 知识地图
 status: reviewed
 owner: maintainers
 license: CC-BY-4.0
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # AI 知识地图
@@ -91,6 +91,9 @@ updated: 2026-12-11
       <ul>
         <li class="kg-node-main"><a href="../05-kernels-compilers/">5 Kernel、算子与编译优化</a></li>
         <li class="kg-node-child"><a href="../05-kernels-compilers/attention-computation-patterns/">Attention 机制与计算模式</a></li>
+        <li class="kg-node-child"><a href="../05-kernels-compilers/deepseek-sparse-attention/">DSA 与跨层索引复用</a></li>
+        <li class="kg-node-child"><a href="../05-kernels-compilers/operator-dispatch-sync/">算子下发与同步</a></li>
+        <li class="kg-node-child"><a href="../05-kernels-compilers/graph-replay/">推理图模式与重放档位</a></li>
         <li class="kg-node-child"><a href="../05-kernels-compilers/triton/">Triton Kernel 编程</a></li>
         <li class="kg-node-child"><a href="../05-kernels-compilers/torchinductor/">TorchInductor 与 PyTorch 编译栈</a></li>
         <li class="kg-node-child"><a href="../05-kernels-compilers/mlir-ai-compiler-ir/">MLIR 与 AI 编译 IR</a></li>
@@ -199,7 +202,8 @@ updated: 2026-12-11
 
 ### 5 Kernel、算子与编译优化
 
-- 计算模式：[Attention 机制与计算模式](05-kernels-compilers/attention-computation-patterns.md)
+- 计算模式：[Attention 机制与计算模式](05-kernels-compilers/attention-computation-patterns.md)、[DSA 与跨层索引复用](05-kernels-compilers/deepseek-sparse-attention.md)
+- 运行时执行：[算子下发与同步](05-kernels-compilers/operator-dispatch-sync.md)、[推理图模式与重放档位](05-kernels-compilers/graph-replay.md)
 - Kernel 编程：[Triton Kernel 编程](05-kernels-compilers/triton.md)、[TileLang：面向 AI Kernel 的 Tile 编程模型](05-kernels-compilers/tilelang.md)、[Ascend C 单算子开发流程与验证](05-kernels-compilers/ascendc-operator-development.md)
 - 编译栈与 IR：[TorchInductor 与 PyTorch 编译栈](05-kernels-compilers/torchinductor.md)、[MLIR 与 AI 编译 IR](05-kernels-compilers/mlir-ai-compiler-ir.md)
 - 激进融合与自动生成：[MegaKernel、Persistent Kernel 与自动生成](05-kernels-compilers/megakernel-persistent-automatic-generation.md)
